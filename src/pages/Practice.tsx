@@ -1,7 +1,7 @@
 import { bySpecOrder } from '../lib/specPresets'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
-import { ExamToggle, KIND_LABELS, type KindFilter } from '../components/ExamToggle'
+import { ExamToggle, type KindFilter } from '../components/ExamToggle'
 import { MultiCategoryPicker } from '../components/MultiCategoryPicker'
 import { ImageStack } from '../components/StoredImage'
 import { db, getSettings, isExam, live, stamp, updateRecord, type Attempt, type Question, type Subcategory } from '../db'
@@ -89,11 +89,13 @@ async function pickNext(subjectId: string, picked: string[], recent: string[], k
 function Setup({ onStart }: { onStart: (a: Active) => void }) {
   const [subjectId, setSubjectId] = useState(() => localStorage.getItem('qb.lastSubject') ?? '')
   const [picked, setPicked] = useState<string[]>([])
-  const [kind, setKindState] = useState<KindFilter>(() => (localStorage.getItem('qb.practiceKind') as KindFilter) || 'all')
-  const setKind = (k: KindFilter) => {
-    localStorage.setItem('qb.practiceKind', k)
-    setKindState(k)
+  // Off = Exam questions only. Remembered between visits.
+  const [includeNon, setIncludeNonState] = useState(() => localStorage.getItem('qb.includeNonOfficial') !== '0')
+  const setIncludeNon = (v: boolean) => {
+    localStorage.setItem('qb.includeNonOfficial', v ? '1' : '0')
+    setIncludeNonState(v)
   }
+  const kind: KindFilter = includeNon ? 'all' : 'exam'
   const [error, setError] = useState<string>()
 
   const info = useLiveQuery(async () => {
@@ -137,16 +139,12 @@ function Setup({ onStart }: { onStart: (a: Active) => void }) {
             setPicked(c)
           }}
         />
-        <div className="seg-field">
-          <span>Questions</span>
-          <div className="seg" role="group" aria-label="Which questions">
-            {(Object.keys(KIND_LABELS) as KindFilter[]).map((k) => (
-              <button key={k} type="button" className={kind === k ? 'on' : ''} aria-pressed={kind === k} onClick={() => setKind(k)}>
-                {KIND_LABELS[k]}
-              </button>
-            ))}
-          </div>
-        </div>
+        <label className="switch-row">
+          <input type="checkbox" role="switch" checked={includeNon} onChange={(e) => setIncludeNon(e.target.checked)} />
+          <span className="switch" aria-hidden="true" />
+          <span>Include non official questions</span>
+        </label>
+        {!includeNon && <p className="muted small">Exam questions only.</p>}
         {info && (
           <p className="muted small">
             {info.questionCount} question{info.questionCount === 1 ? '' : 's'} available.
