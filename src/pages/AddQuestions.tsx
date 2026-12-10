@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
+import { ExamToggle } from '../components/ExamToggle'
 import { MultiCategoryPicker } from '../components/MultiCategoryPicker'
 import { SourceViewer, type ShownRegion } from '../components/SourceViewer'
 import { db, deleteSource, live, stamp, type Question, type Region } from '../db'
@@ -26,6 +27,12 @@ export function AddQuestions() {
   const [marks, setMarks] = useState('')
   const [subjectId, setSubjectId] = useState('')
   const [subcategoryIds, setSubcategoryIds] = useState<string[]>([])
+  // Exam / Non official: remembered between saves (and visits), so a run of questions from one source is quick.
+  const [official, setOfficialState] = useState(() => localStorage.getItem('qb.addOfficial') === '1')
+  const setOfficial = (v: boolean) => {
+    localStorage.setItem('qb.addOfficial', v ? '1' : '0')
+    setOfficialState(v)
+  }
 
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string }>()
@@ -124,6 +131,7 @@ export function AddQuestions() {
         schemeImageIds,
         questionRegions: qRegions,
         schemeRegions: sRegions,
+        official,
       })
       await db.questions.add(q)
       setQRegions([])
@@ -244,6 +252,7 @@ export function AddQuestions() {
           </label>
         </div>
         {marksNum > 0 && <p className="muted small">Time allowed: {formatSecs(marksNum * 45)}</p>}
+        <ExamToggle value={official} onChange={setOfficial} />
         <MultiCategoryPicker
           subjectId={subjectId}
           subcategoryIds={subcategoryIds}
@@ -252,7 +261,7 @@ export function AddQuestions() {
             setSubcategoryIds(c)
           }}
         />
-        <p className="muted small">Saving as: <strong>{label || 'Untitled question'}</strong></p>
+        <p className="muted small">Saving as: <strong>{label || 'Untitled question'}</strong> ({official ? 'Exam' : 'Non official'})</p>
         {problems.length > 0 && <p className="muted small">To save: {problems.join(', ')}.</p>}
         <button className="primary block" disabled={busy || problems.length > 0} onClick={save}>
           {busy ? 'Saving…' : 'Save question'}

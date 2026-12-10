@@ -1,9 +1,10 @@
 import { bySpecOrder } from '../lib/specPresets'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
+import { ExamToggle, KIND_LABELS, type KindFilter } from '../components/ExamToggle'
 import { MultiCategoryPicker } from '../components/MultiCategoryPicker'
 import { ImageStack } from '../components/StoredImage'
-import { db, getSettings, live, stamp, updateRecord, type Attempt, type Question, type Subcategory } from '../db'
+import { db, getSettings, isExam, live, stamp, updateRecord, type Attempt, type Question, type Subcategory } from '../db'
 import { go } from '../lib/router'
 import { allowedSeconds, chooseNext, subcategoryPool } from '../lib/weighting'
 import { formatSecs } from './AddQuestions'
@@ -20,6 +21,8 @@ interface Active {
   subjectId: string
   /** What the user picked; empty means every subcategory of the subject. */
   picked: string[]
+  /** Exam only / Non official only / all (missing in sessions saved before this existed = all). */
+  kind?: KindFilter
   questionId: string
   phase: 'question' | 'marking'
   /** Timer time banked before the current run (ms). */
@@ -66,18 +69,18 @@ export function Practice() {
 
 /* ---------------- Setup ---------------- */
 
-async function loadPool(subjectId: string, picked: string[]) {
+async function loadPool(subjectId: string, picked: string[], kind: KindFilter = 'all') {
   const subcats = live(await db.subcategories.where('subjectId').equals(subjectId).toArray()).sort(bySpecOrder)
   const ids = picked.length ? picked : subcats.map((s) => s.id)
   const questions = live(await db.questions.where('subjectId').equals(subjectId).toArray()).filter((q) =>
-    q.subcategoryIds.some((c) => ids.includes(c)),
+    q.subcategoryIds.some((c) => ids.includes(c)) && (kind === 'all' || isExam(q) === (kind === 'exam')),
   )
   const attempts = live(await db.attempts.where('subjectId').equals(subjectId).toArray())
   return { subcats, ids, questions, attempts, settings: await getSettings() }
 }
 
-async function pickNext(subjectId: string, picked: string[], recent: string[]): Promise<Question | undefined> {
-  const { ids, questions, attempts, settings } = await loadPool(subjectId, picked)
+async function pickNext(subjectId: string, picked: string[], recent: string[], kind?: KindFilter): Promise<Question | undefined> {
+  const { ids, questions, attempts, settings } = await loadPool(subjectId, picked, kind)
   // Avoid repeating the last few, scaled to how many questions there are.
   const avoid = recent.slice(-Math.min(5, Math.floor(questions.length / 2)))
   return chooseNext({ questions, attempts, subcategoryIds: ids, weights: settings, avoid })
@@ -86,23 +89,29 @@ async function pickNext(subjectId: string, picked: string[], recent: string[]): 
 function Setup({ onStart }: { onStart: (a: Active) => void }) {
   const [subjectId, setSubjectId] = useState(() => localStorage.getItem('qb.lastSubject') ?? '')
   const [picked, setPicked] = useState<string[]>([])
+  const [kind, setKindState] = useState<KindFilter>(() => (localStorage.getItem('qb.practiceKind') as KindFilter) || 'all')
+  const setKind = (k: KindFilter) => {
+    localStorage.setItem('qb.practiceKind', k)
+    setKindState(k)
+  }
   const [error, setError] = useState<string>()
 
   const info = useLiveQuery(async () => {
     if (!subjectId || !(await db.subjects.get(subjectId))) return undefined
-    const { subcats, ids, questions, attempts, settings } = await loadPool(subjectId, picked)
+    const { subcats, ids, questions, attempts, settings } = await loadPool(subjectId, picked, kind)
     const pool = subcategoryPool(ids, questions, attempts, settings)
     return { subcats, pool, questionCount: questions.length }
-  }, [subjectId, picked.join()])
+  }, [subjectId, picked.join(), kind])
 
   const start = async () => {
     setError(undefined)
-    const q = await pickNext(subjectId, picked, [])
+    const q = await pickNext(subjectId, picked, [], kind)
     if (!q) return setError('There are no questions in that selection yet.')
     localStorage.setItem('qb.lastSubject', subjectId)
     onStart({
       subjectId,
       picked,
+      kind,
       questionId: q.id,
       phase: 'question',
       elapsedMs: 0,
@@ -128,6 +137,16 @@ function Setup({ onStart }: { onStart: (a: Active) => void }) {
             setPicked(c)
           }}
         />
+        <div className="seg-field">
+          <span>Questions</span>
+          <div className="seg" role="group" aria-label="Which questions">
+            {(Object.keys(KIND_LABELS) as KindFilter[]).map((k) => (
+              <button key={k} type="button" className={kind === k ? 'on' : ''} aria-pressed={kind === k} onClick={() => setKind(k)}>
+                {KIND_LABELS[k]}
+              </button>
+            ))}
+          </div>
+        </div>
         {info && (
           <p className="muted small">
             {info.questionCount} question{info.questionCount === 1 ? '' : 's'} available.
@@ -221,7 +240,7 @@ function Session({ active, setActive, onEnd }: {
           seconds: totals.seconds + secondsTaken,
         }
       }
-      const q = await pickNext(active.subjectId, active.picked, active.recent)
+      const q = await pickNext(active.subjectId, active.picked, active.recent, active.kind)
       if (!q) return onEnd(totals)
       setScore(undefined)
       setActive({
@@ -318,6 +337,7 @@ function TopicEditor({ question, subcats }: { question: Question; subcats: Subca
   const last = question.subcategoryIds.length <= 1
   return (
     <div className="card stack tight">
+      <ExamToggle label="Question type" value={isExam(question)} onChange={(official) => updateRecord('questions', question.id, { official })} />
       <h2>Topics</h2>
       <div className="topic-chips">
         {tagged.map((s) => (

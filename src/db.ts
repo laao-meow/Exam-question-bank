@@ -44,7 +44,12 @@ export interface Question extends Base {
   schemeRegions: Region[]
   /** Set on questions that came from a question pack, so the pack isn't imported twice. */
   sourceKey?: string
+  /** true = official exam question ("Exam"), false = "Non official". Unset: pack questions count as Exam, others Non official. */
+  official?: boolean
 }
+
+/** Whether a question counts as an official exam question. */
+export const isExam = (q: Pick<Question, 'official' | 'sourceKey'>) => q.official ?? !!q.sourceKey
 
 export interface Attempt extends Base {
   questionId: string

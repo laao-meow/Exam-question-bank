@@ -1,10 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { CategoryPicker } from '../components/CategoryPicker'
+import { ExamBadge, ExamToggle, KIND_LABELS, type KindFilter } from '../components/ExamToggle'
 import { MultiCategoryPicker } from '../components/MultiCategoryPicker'
 import { Modal } from '../components/Modal'
 import { ImageStack, StoredImage } from '../components/StoredImage'
-import { db, deleteQuestion, live, updateRecord, type Question } from '../db'
+import { db, deleteQuestion, isExam, live, updateRecord, type Question } from '../db'
 import { go } from '../lib/router'
 import { formatSecs } from './AddQuestions'
 
@@ -17,6 +18,11 @@ export function Library() {
   const [search, setSearch] = useState('')
   const [open, setOpen] = useState<Question>()
   const [limit, setLimit] = useState(PAGE)
+  const [kind, setKind] = useState<KindFilter>('all')
+  // Select mode: tap cards to tick them, then mark them all as Exam / Non official at once.
+  const [selecting, setSelecting] = useState(false)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [bulkBusy, setBulkBusy] = useState(false)
 
   const subjects = useLiveQuery(() => db.subjects.toArray(), []) ?? []
   const subcats = useLiveQuery(() => db.subcategories.toArray(), []) ?? []
@@ -30,20 +36,67 @@ export function Library() {
 
   const nameOf = (list: { id: string; name: string }[], id: string) => list.find((x) => x.id === id)?.name ?? '—'
   const colorOf = (id: string) => subjects.find((s) => s.id === id)?.color ?? '#888'
-  const shown = (questions ?? []).filter((q) => q.label.toLowerCase().includes(search.toLowerCase()))
+  const shown = (questions ?? []).filter(
+    (q) => q.label.toLowerCase().includes(search.toLowerCase()) && (kind === 'all' || isExam(q) === (kind === 'exam')),
+  )
+  const toggle = (id: string) =>
+    setSelected((cur) => {
+      const next = new Set(cur)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  const stopSelecting = () => {
+    setSelecting(false)
+    setSelected(new Set())
+  }
+  const markSelected = async (official: boolean) => {
+    setBulkBusy(true)
+    try {
+      await db.transaction('rw', db.questions, async () => {
+        for (const id of selected) await updateRecord('questions', id, { official })
+      })
+      stopSelecting()
+    } finally {
+      setBulkBusy(false)
+    }
+  }
+  const allShownSelected = shown.length > 0 && shown.every((q) => selected.has(q.id))
   const totalMarks = shown.reduce((n, q) => n + q.marks, 0)
 
   return (
     <div className="stack">
-      <div className="card filters">
+      <div className="card filters three">
         <CategoryPicker allowAll subjectId={subjectId} subcategoryId={subcategoryId} onChange={(s, c) => { setSubjectId(s); setSubcategoryId(c); setLimit(PAGE) }} />
         <label>
           <span>Search</span>
           <input value={search} onChange={(e) => { setSearch(e.target.value); setLimit(PAGE) }} placeholder="Paper or question number" />
         </label>
+        <label>
+          <span>Type</span>
+          <select value={kind} onChange={(e) => { setKind(e.target.value as KindFilter); setLimit(PAGE) }}>
+            {(Object.keys(KIND_LABELS) as KindFilter[]).map((k) => <option key={k} value={k}>{KIND_LABELS[k]}</option>)}
+          </select>
+        </label>
       </div>
-      {questions && (
-        <p className="muted">{shown.length} question{shown.length === 1 ? '' : 's'} · {totalMarks} marks</p>
+      {questions && !selecting && (
+        <div className="bulk-bar">
+          <p className="muted">{shown.length} question{shown.length === 1 ? '' : 's'} · {totalMarks} mark{totalMarks === 1 ? '' : 's'}</p>
+          <span className="spacer" />
+          {shown.length > 0 && <button className="ghost" onClick={() => setSelecting(true)}>Select</button>}
+        </div>
+      )}
+      {selecting && (
+        <div className="card bulk-bar">
+          <strong>{selected.size} selected</strong>
+          <button className="ghost" onClick={() => setSelected(allShownSelected ? new Set() : new Set(shown.map((q) => q.id)))}>
+            {allShownSelected ? 'Clear' : `Select all ${shown.length}`}
+          </button>
+          <span className="spacer" />
+          <button className="primary" disabled={!selected.size || bulkBusy} onClick={() => markSelected(true)}>Mark as Exam</button>
+          <button disabled={!selected.size || bulkBusy} onClick={() => markSelected(false)}>Mark as Non official</button>
+          <button className="ghost" onClick={stopSelecting}>Done</button>
+        </div>
       )}
       {questions && !questions.length && (
         <div className="card empty">
@@ -53,16 +106,24 @@ export function Library() {
       )}
       <div className="q-grid">
         {shown.slice(0, limit).map((q) => (
-          <button key={q.id} className="q-card" onClick={() => setOpen(q)}>
+          <div key={q.id} className="q-card-wrap">
+          <button
+            className={`q-card ${selecting && selected.has(q.id) ? 'selected' : ''}`}
+            aria-pressed={selecting ? selected.has(q.id) : undefined}
+            onClick={() => (selecting ? toggle(q.id) : setOpen(q))}
+          >
             <div className="q-thumb">{q.questionImageIds[0] && <StoredImage id={q.questionImageIds[0]} />}</div>
             <div className="q-meta">
               <strong>{q.label}</strong>
+              <ExamBadge official={isExam(q)} />
               <span className="chip" style={{ '--c': colorOf(q.subjectId) } as React.CSSProperties}>
                 {nameOf(subjects, q.subjectId)} › {q.subcategoryIds.map((id) => nameOf(subcats, id)).join(', ')}
               </span>
               <span className="muted small">{q.marks} mark{q.marks === 1 ? '' : 's'} · {formatSecs(q.marks * 45)}</span>
             </div>
           </button>
+          {selecting && <span className={`q-check ${selected.has(q.id) ? 'on' : ''}`}>{selected.has(q.id) ? '✓' : ''}</span>}
+          </div>
         ))}
       </div>
       {shown.length > limit && (
@@ -83,13 +144,14 @@ function QuestionDetail({ question, onClose }: { question: Question; onClose: ()
   const [marks, setMarks] = useState(String(q.marks))
   const [subjectId, setSubjectId] = useState(q.subjectId)
   const [subcategoryIds, setSubcategoryIds] = useState(q.subcategoryIds)
+  const [official, setOfficial] = useState(isExam(q))
 
   const marksNum = Number(marks)
   const valid = label.trim() && Number.isInteger(marksNum) && marksNum >= 1 && subjectId && subcategoryIds.length > 0
 
   const save = async () => {
     if (!valid) return
-    await updateRecord('questions', q.id, { label: label.trim(), marks: marksNum, subjectId, subcategoryIds })
+    await updateRecord('questions', q.id, { label: label.trim(), marks: marksNum, subjectId, subcategoryIds, official })
     setEditing(false)
   }
   const remove = async () => {
@@ -104,6 +166,7 @@ function QuestionDetail({ question, onClose }: { question: Question; onClose: ()
         <div className="stack">
           <label><span>Name</span><input value={label} onChange={(e) => setLabel(e.target.value)} /></label>
           <label><span>Total marks</span><input value={marks} inputMode="numeric" onChange={(e) => setMarks(e.target.value.replace(/\D/g, ''))} /></label>
+          <ExamToggle value={official} onChange={setOfficial} />
           <MultiCategoryPicker subjectId={subjectId} subcategoryIds={subcategoryIds} onChange={(s, c) => { setSubjectId(s); setSubcategoryIds(c) }} />
           <div className="row-buttons">
             <button className="primary" disabled={!valid} onClick={save}>Save changes</button>
@@ -112,9 +175,10 @@ function QuestionDetail({ question, onClose }: { question: Question; onClose: ()
         </div>
       ) : (
         <div className="row-buttons">
+          <ExamBadge official={isExam(q)} />
           <span className="muted">{q.marks} mark{q.marks === 1 ? '' : 's'} · {formatSecs(q.marks * 45)}</span>
           <span className="spacer" />
-          <button className="ghost" onClick={() => setEditing(true)}>Edit</button>
+          <button className="ghost" onClick={() => { setOfficial(isExam(q)); setEditing(true) }}>Edit</button>
           <button className="ghost danger" onClick={remove}>Delete</button>
         </div>
       )}

@@ -120,6 +120,7 @@ export async function importPack(
       questionRegions: [],
       schemeRegions: [],
       sourceKey: pq.key,
+      official: true,
     })
     await db.transaction('rw', db.blobs, db.questions, async () => {
       await db.blobs.bulkAdd(blobs)
