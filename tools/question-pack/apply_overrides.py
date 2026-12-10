@@ -2,9 +2,10 @@ import json, re, os, sys
 B = os.environ.get('PACK_WORK', '.')
 r = json.load(open(B + '/tagged.json'))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from tag import T
+from subjects import C
 full = {k.split()[0]: k for k in T}
 ov = {}
-for line in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'biology-tag-overrides.txt')):
+for line in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), C['overrides'])):
     line = line.strip()
     if not line: continue
     s, code, rest = line.split('|'); n, tags = rest.split('=')

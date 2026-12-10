@@ -1,4 +1,5 @@
 import re, json, sys, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 B = os.environ.get('PACK_WORK', '.')
 T = {
 '1.1.1 Planning': r'independent variable|dependent variable|control(led)? variables?|plan an? (investigation|experiment)|design an? (investigation|experiment)|hypothes[ie]s|null hypothesis|risk assessment|how (the|a) student could (improve|modify)',
@@ -33,6 +34,55 @@ T = {
 '6.3.1 Ecosystems': r'ecosystem|biomass|trophic|food chain|food web|productivity|energy transfer|efficiency of energy|decomposer|nitrogen cycle|nitrogen fixation|nitrif|denitrif|ammonification|carbon cycle|succession|pioneer|climax|abiotic|biotic|primary producer|consumer|detritivore|rhizobium|nitrosomonas|nitrobacter|deflected succession',
 '6.3.2 Populations and sustainability': r'population size|carrying capacity|limiting factor|predator|prey|competition|interspecific|intraspecific|sustainab|conservation|preservation|coppic|rotational|fishing|quota|galapagos|masai mara|terai|snowdonia|peat|ecotourism|human activit|environmental impact',
 }
+T_CHEM = {
+'1.1.1 Planning': r'independent variable|dependent variable|control(led)? variables?|plan an? (investigation|experiment)|design an? (investigation|experiment)|hypothes[ie]s|risk assessment|safety precaution|hazard',
+'1.1.2 Implementing': r'method the student|describe how (the|a|you) (student|chemist)? ?(could|would|should)? ?(carry out|set up|prepare|measure)|procedure|outline (a|an|the) (method|experiment)|plan for',
+'1.1.3 Analysis': r'plot a graph|line of best fit|draw a tangent|significant figures|initial rate from the graph|gradient',
+'1.1.4 Evaluation': r'\bevaluate|reliab|validity|accura|precis|uncertaint|percentage error|anomal|limitation|systematic error|random error|improve(ment)? (the|to the) (method|experiment|accuracy)',
+'1.2.1 Practical skills': r'practical|apparatus',
+'1.2.2 Use of apparatus and techniques': r'burette|pipette|volumetric flask|titration|titre|concordant|reflux|distillation|distil|separating funnel|recrystallis|melting point (apparatus|determination)|thin.?layer|water bath|gas syringe|colorimet|filtration|buchner|quickfit|heating under reflux|standard solution|weighing bottle|top.?pan balance',
+'2.1.1 Atomic structure and isotopes': r'isotope|relative isotopic mass|relative atomic mass|mass number|atomic number|proton|neutron|mass spectrum|mass spectrometry|abundance|nucleon|subatomic',
+'2.1.2 Compounds, formulae and equations': r'ionic equation|balanced equation|state symbols|formula of|construct an equation|write an equation|polyatomic ion|sulfate|nitrate|carbonate|ammonium',
+'2.1.3 Amount of substance': r'\bmol\b|moles?\b|avogadro|6\.02 ?× ?10|molar mass|molar gas volume|24\.0 ?dm|ideal gas|pV ?= ?nRT|empirical formula|molecular formula|water of crystallisation|hydrated|anhydrous|percentage yield|atom economy|concentration|mol ?dm|limiting reagent|in excess|stoichiometr|titration|titre',
+'2.1.4 Acids': r'\bacid\b|\bacids\b|\balkali|\bbase\b|neutralis|strong acid|weak acid|salt|titration|hydrochloric|sulfuric|nitric acid|ethanoic acid|hydroxide ion|H\+|proton donor|ammonia solution',
+'2.1.5 Redox': r'oxidation number|oxidation state|redox|oxidis|reduc(ed|tion|ing agent)|oxidising agent|roman numeral|electrons? (lost|gained|transfer)|half.?equation|disproportionat',
+'2.2.1 Electron structure': r'electron configuration|sub.?shell|orbital|1s2|\b[spd]-?block|\b[spd] ?sub|shell|energy level|ionisation energ|electron structure',
+'2.2.2 Bonding and structure': r'ionic bond|covalent bond|dative|coordinate bond|metallic bond|giant (ionic|covalent|metallic)|lattice|shape of|bond angle|electron pairs?|lone pair|tetrahedral|pyramidal|trigonal|octahedral|linear|non-?linear|bent|VSEPR|electronegativ|polar|dipole|london forces|induced dipole|permanent dipole|hydrogen bond|intermolecular|simple molecular|dot.and.cross|boiling point|melting point',
+'3.1.1 Periodicity': r'periodic table|period 2|period 3|periodicity|across a period|ionisation energ|first ionisation|successive ionisation|trend in|metallic bonding|giant covalent|block',
+'3.1.2 Group 2': r'group 2|magnesium|calcium|strontium|barium|beryllium|Mg\(OH\)|Ca\(OH\)|BaSO|limewater|milk of magnesia|alkaline earth',
+'3.1.3 The halogens': r'halogen|halide|group 17|group 7\b|fluorine|chlorine|bromine water|bromine|iodine|chloride|bromide|iodide|disproportionation|bleach|chlorate|water treatment|displacement reaction',
+'3.1.4 Qualitative analysis': r'silver nitrate|test for|precipitate|effervescence|limewater|cream|yellow precipitate|white precipitate|identify the (ion|anion|cation)|test.?tube test|BaCl|barium chloride|barium nitrate|NH4\+|ammonium ion|sequence of tests',
+'3.2.1 Enthalpy changes': r'enthalpy change|ΔH|enthalpy of (combustion|formation|neutralisation|reaction)|exothermic|endothermic|bond enthalp|average bond|hess|calorimet|specific heat capacity|mcΔT|standard conditions|enthalpy profile|kJ ?mol',
+'3.2.2 Reaction rates': r'rate of reaction|reaction rate|collision theory|activation energy|boltzmann|catalys|catalyst|heterogeneous|homogeneous|frequency of collisions|rate increases|gas syringe',
+'3.2.3 Chemical equilibrium': r'equilibrium|le chatelier|position of equilibrium|dynamic|reversible|\bK ?c\b|Kc|equilibrium constant|haber|contact process|⇌|closed system',
+'4.1.1 Basic concepts of organic chemistry': r'homologous series|functional group|general formula|skeletal formula|displayed formula|structural formula|IUPAC|systematic name|name of|structural isomer|stereoisomer|E ?\/ ?Z|cis|trans|nomenclature|aliphatic|alicyclic|saturated|unsaturated|curly arrow|mechanism|homolytic|heterolytic|nucleophile|electrophile|radical',
+'4.1.2 Alkanes': r'alkane|methane|ethane|propane|butane|hexane|octane|cyclohexane|radical substitution|initiation|propagation|termination|UV light|combustion|crude oil|fractional distillation|cracking|σ.?bond|sigma bond|branched',
+'4.1.3 Alkenes': r'alkene|ethene|propene|butene|C ?= ?C|double bond|π.?bond|pi bond|electrophilic addition|markownikoff|markovnikov|carbocation|addition polymer|poly\(|polymer|polythene|monomer|repeat unit|hydrogenation|bromine water|stereoisomer|E\/Z|E ?isomer|Z ?isomer|cis-trans',
+'4.2.1 Alcohols': r'alcohol|ethanol|methanol|propanol|butanol|primary alcohol|secondary alcohol|tertiary alcohol|dichromate|Cr2O7|acidified|dehydration|elimination|esterification|fermentation|-OH\b|hydroxy',
+'4.2.2 Haloalkanes': r'haloalkane|halogenoalkane|chloroalkane|bromoalkane|iodoalkane|chloro|bromo|iodo|nucleophilic substitution|hydrolysis|C–X|C-X|carbon.halogen|CFC|ozone|chlorofluorocarbon|ozone depletion',
+'4.2.3 Organic synthesis': r'synthesis|synthetic route|two.?step|three.?step|reagents? and conditions|reflux|distillation|redistil|purif|separating funnel|anhydrous|drying agent|quickfit|organic layer',
+'4.2.4 Analytical techniques': r'infrared|\bIR\b|absorption|wavenumber|cm ?[−-] ?1|mass spectrum|molecular ion|m ?\/ ?z|fragment|M\+|spectrum|spectra|global warming|greenhouse',
+'5.1.1 How fast?': r'rate equation|rate constant|order (of|with respect)|zero.?order|first.?order|second.?order|overall order|rate.?determining step|half.?life|initial rate|concentration.?time|rate.?concentration|arrhenius|ln ?k|1 ?\/ ?T|units of k|clock reaction|colorimetr',
+'5.1.2 How far?': r'\bK ?c\b|\bK ?p\b|Kc|Kp|partial pressure|mole fraction|equilibrium constant|equilibrium concentration|equilibrium amount|ICE|atm\b',
+'5.1.3 Acids, bases and buffers': r'\bpH\b|Ka|pKa|K ?w|ionic product of water|buffer|strong base|weak acid|brønsted|bronsted|conjugate|acid.base pair|neutralisation curve|titration curve|pH curve|equivalence point|indicator|dissociat|10 ?[−-] ?14|hydroxide ion concentration',
+'5.2.1 Lattice enthalpy': r'lattice enthalpy|born.?haber|enthalpy of (atomisation|hydration|solution)|electron affinity|hydration|enthalpy of solution|ionic radius|ionic charge',
+'5.2.2 Enthalpy and entropy': r'entropy|ΔS|\bS\b ?\/|free energy|gibbs|ΔG|feasib|spontaneous|J ?K ?[−-] ?1|ΔH ?[−-] ?TΔS',
+'5.2.3 Redox and electrode potentials': r'electrode potential|E ?⦵|E ?o\b|standard (hydrogen|electrode)|half.?cell|salt bridge|cell potential|emf|e\.m\.f|electrochemical cell|fuel cell|storage cell|manganate|MnO4|KMnO4|thiosulfate|iodine.thiosulfate|redox titration|S2O3',
+'5.3.1 Transition elements': r'transition (element|metal)|d.?block|complex ion|ligand|coordination number|octahedral|square planar|tetrahedral complex|bidentate|monodentate|multidentate|haem|cisplatin|ligand substitution|\[Cu|\[Co|\[Fe|\[Cr|copper\(II\)|cobalt|chromium|iron\(II\)|iron\(III\)|manganese|variable oxidation|coloured ions|catalytic',
+'5.3.2 Qualitative analysis': r'NaOH\(aq\)|aqueous sodium hydroxide|aqueous ammonia|excess (NaOH|ammonia)|blue precipitate|green precipitate|orange.?brown precipitate|identify the (transition|metal) ion|test for (cation|anion)|Fe2\+|Fe3\+|Cu2\+|Mn2\+|Cr3\+',
+'6.1.1 Aromatic compounds': r'benzene|aromatic|arene|phenyl|phenol|kekulé|kekule|delocalis|electrophilic substitution|nitration|nitrobenzene|halogen carrier|friedel|acylation|alkylation|directing|2.?position|4.?position|methylbenzene|C6H5|C6H6',
+'6.1.2 Carbonyl compounds': r'carbonyl|aldehyde|ketone|propanal|propanone|ethanal|NaBH4|tetrahydridoborate|nucleophilic addition|HCN|cyanide|hydroxynitrile|2,4.?DNP|2,4.?dinitrophenylhydrazine|brady|tollens|silver mirror',
+'6.1.3 Carboxylic acids and esters': r'carboxylic acid|ethanoic acid|propanoic|ester|esterif|acyl chloride|SOCl2|acid anhydride|anhydride|COOH|carboxylate|fat|oil|triglyceride|hydrolysis of (an )?ester|soap',
+'6.2.1 Amines': r'amine|ammonium salt|NH2|aniline|phenylamine|azo|diazonium|nitrile reduction|reduction of nitroarene|Sn ?\/ ?HCl|tin and',
+'6.2.2 Amino acids, amides and chirality': r'amino acid|zwitterion|amide|peptide|chiral|optical isomer|enantiomer|asymmetric carbon|stereocentre|non.?superimposable|racemic',
+'6.2.3 Polyesters and polyamides': r'polyester|polyamide|condensation polymer|condensation polymerisation|nylon|kevlar|terylene|PET\b|poly\(lactic|biodegradable|hydrolysis of (the )?polymer|dicarboxylic|diol|diamine',
+'6.2.4 Carbon–carbon bond formation': r'carbon.carbon bond|C–C bond formation|nitrile|cyanide|KCN|NaCN|hydroxynitrile|friedel|C≡N|lengthen the carbon chain|extend the carbon chain|grignard',
+'6.2.5 Organic synthesis': r'multi.?step|synthetic route|synthesis|reagents? and conditions|intermediate|functional group interconversion|identify the (organic|compound)s?|deduce the structure|reaction sequence|flowchart',
+'6.3.1 Chromatography and qualitative analysis': r'chromatograph|TLC|thin.?layer|R ?f\b|retention time|gas chromatography|stationary phase|mobile phase|test for (the )?functional group|tests? to (distinguish|identify)|distinguish between',
+'6.3.2 Spectroscopy': r'NMR|nuclear magnetic|chemical shift|δ|ppm|13C|¹³C|1H|¹H|proton NMR|carbon.?13|splitting|doublet|triplet|quartet|singlet|multiplet|n ?\+ ?1|TMS|tetramethylsilane|D2O|deuterated|CDCl3|integration|environment',
+}
+from subjects import SUBJECT
+if SUBJECT == 'chemistry': T = T_CHEM
 CT = {k: re.compile(v, re.I) for k, v in T.items()}
 GENERIC = {'1.1.1 Planning','1.1.2 Implementing','1.1.3 Analysis','1.1.4 Evaluation','1.2.1 Practical skills','1.2.2 Use of apparatus and techniques'}
 
@@ -78,13 +128,32 @@ def tag(q):
     pr = sorted(pr, key=lambda k: -g[k])[:1]
     return sorted(set(keep + pr))
 
+# Chemistry: which spec modules each paper can test (spec section 2: component 01 = modules 1, 2, 3, 5;
+# 02 = 1, 2, 4, 6; 03 = all; AS H032 = 1-4). Out-of-paper tags map to their AS-level counterpart or are dropped.
+ALLOWED = {'H432/01': '1235', 'H432/02': '1246', 'H432/03': '123456', 'H032/01': '1234', 'H032/02': '1234'}
+AS_EQUIV = {'5.1.1': '3.2.2', '5.1.2': '3.2.3', '5.1.3': '2.1.4', '5.2.1': '3.2.1', '5.2.2': '3.2.1', '5.2.3': '2.1.5',
+            '5.3.2': '3.1.4', '6.2.4': '4.2.3', '6.2.5': '4.2.3', '6.3.1': '3.1.4', '6.3.2': '4.2.4'}
+
+def restrict(tags, code):
+    ok = ALLOWED.get(code)
+    if not ok: return tags
+    full = {t.split()[0]: t for t in T}
+    out = set()
+    for t in tags:
+        c = t.split()[0]
+        if c[0] in ok: out.add(t)
+        elif AS_EQUIV.get(c, 'x')[0] in ok: out.add(full[AS_EQUIV[c]])
+    return sorted(out)
+
 if __name__ == '__main__':
     r = json.load(open(B + '/rendered.json'))
     from collections import Counter
     c = Counter(); none = 0
     for k, v in r.items():
         for q in v['questions']:
-            q['tags'] = tag(q); c.update(q['tags'])
+            q['tags'] = tag(q)
+            if SUBJECT == 'chemistry': q['tags'] = restrict(q['tags'], v['code'])
+            c.update(q['tags'])
             if not q['tags']: none += 1
     json.dump(r, open(B + '/tagged.json', 'w'))
     for k, n in sorted(c.items()): print(f'{n:4} {k}')

@@ -80,8 +80,7 @@ def inserts():
     for f in glob.glob(B + '/past_papers/*IN*.pdf'):
         d = pymupdf.open(f)
         t = re.sub(r'\s+', '', ' '.join(d[i].get_text() for i in range(len(d))))
-        code = re.search(r'H[04]20/0[123]', t).group(0)
-        s, _, _ = key(f)
+        s, code, _ = key(f)
         kn = (s + '_' + code).replace(' ', '').replace('/', '-')
         pages = []
         for pn in range(1, len(d)):
