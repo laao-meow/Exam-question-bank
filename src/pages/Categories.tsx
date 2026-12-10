@@ -1,8 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { useState } from 'react'
+import { BulkAddSubcats } from '../components/BulkAddSubcats'
 import { byName } from '../components/CategoryPicker'
 import { SUBJECT_COLORS, addSubcategory, addSubject, countQuestions, db, live, updateRecord, type Subject } from '../db'
 
 export function Categories() {
+  const [bulk, setBulk] = useState(false)
   const subjects = useLiveQuery(async () => live(await db.subjects.toArray()).sort(byName), [])
   const subcats = useLiveQuery(async () => live(await db.subcategories.toArray()).sort(byName), []) ?? []
   const counts = useLiveQuery(async () => {
@@ -45,8 +48,10 @@ export function Categories() {
       <div className="row-buttons">
         <h1>Subjects</h1>
         <span className="spacer" />
+        <button onClick={() => setBulk(true)}>Add from exam spec / list</button>
         <button className="primary" onClick={newSubject}>+ New subject</button>
       </div>
+      {bulk && <BulkAddSubcats onClose={() => setBulk(false)} />}
       {subjects && !subjects.length && <div className="card empty"><p>Create a subject (e.g. Physics), then add subcategories inside it (e.g. Electricity).</p></div>}
       {subjects?.map((s) => (
         <div key={s.id} className="card subject-card" style={{ '--c': s.color } as React.CSSProperties}>
