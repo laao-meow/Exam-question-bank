@@ -4,6 +4,7 @@ import { Home } from './pages/Home'
 import { Library } from './pages/Library'
 import { Practice } from './pages/Practice'
 import { Settings } from './pages/Settings'
+import { Stats } from './pages/Stats'
 import { useRoute, type Route } from './lib/router'
 
 /** `wide: true` items are hidden from the phone's bottom bar (reachable from Home instead). */
@@ -11,6 +12,7 @@ const NAV: { route: Route; label: string; icon: string; wide?: boolean }[] = [
   { route: 'home', label: 'Home', icon: '⌂' },
   { route: 'practice', label: 'Practice', icon: '▶' },
   { route: 'library', label: 'Library', icon: '▤' },
+  { route: 'stats', label: 'Stats', icon: '%' },
   { route: 'add', label: 'Add', icon: '＋' },
   { route: 'categories', label: 'Subjects', icon: '◫', wide: true },
   { route: 'settings', label: 'Settings', icon: '⚙', wide: true },
@@ -34,6 +36,7 @@ export default function App() {
         {route === 'practice' && <Practice />}
         {route === 'library' && <Library />}
         {route === 'settings' && <Settings />}
+        {route === 'stats' && <Stats />}
         {route === 'add' && <AddQuestions />}
         {route === 'categories' && <Categories />}
       </main>
