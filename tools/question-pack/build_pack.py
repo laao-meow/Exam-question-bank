@@ -1,0 +1,43 @@
+import json, re, os
+B = os.environ.get('PACK_WORK', '.')
+r = json.load(open(B + '/final.json'))
+src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../src/lib/specPresets.ts')).read()
+blk = src[src.index("id: 'ocr-a-bio-h420'"):]
+blk = blk[blk.index('topics: ['):blk.index(']')]
+topics = re.findall(r"'([^']+)'", blk)
+assert len(topics) == 31, len(topics)
+NAMES = {'H420/01': 'A-level Paper 1', 'H420/02': 'A-level Paper 2', 'H420/03': 'A-level Paper 3',
+         'H020/01': 'AS Paper 1', 'H020/02': 'AS Paper 2'}
+def order(k):
+    s, code = k.split('|'); mon, yr = s.split()
+    return (int(yr), 0 if mon == 'June' else 1, code)
+images, data, questions = [], bytearray(), []
+def add_img(meta):
+    b = open(f"{B}/out/{meta['file']}", 'rb').read()
+    images.append(dict(o=len(data), l=len(b), w=meta['w'], h=meta['h'])); data.extend(b)
+    return len(images) - 1
+cache = {}
+def img(meta):
+    if meta['file'] not in cache: cache[meta['file']] = add_img(meta)
+    return cache[meta['file']]
+for k in sorted(r, key=order):
+    s, code = k.split('|'); mon, yr = s.split()
+    sess = f"{'June' if mon == 'June' else 'Nov'} {yr}"
+    for q in r[k]['questions']:
+        ms = q['ms_images']
+        if len(ms) > 1: ms = [m for m in ms if m['h'] >= 45] or ms
+        questions.append(dict(
+            key=f"ocr-bio:{yr}-{mon[:3].lower()}:{code}:q{q['n']}",
+            label=f"{sess} · {NAMES[code]} · Q{q['n']}",
+            marks=q['marks'],
+            topics=sorted(topics.index(t) for t in q['tags']),
+            q=[img(m) for m in q['q_images']], ms=[img(m) for m in ms]))
+index = dict(version=1, name='OCR A Level Biology A (H420 + AS H020): past papers June 2016 – June 2025',
+             subject='Biology', topics=topics, images=images, questions=questions)
+js = json.dumps(index, separators=(',', ':')).encode()
+os.makedirs(B + '/pack', exist_ok=True)
+out = B + '/pack/OCR-Biology-past-papers.qbpack'
+with open(out, 'wb') as f:
+    f.write(b'QBPACK1\n' + str(len(js)).encode() + b'\n' + js + bytes(data))
+print(len(questions), 'questions', len(images), 'images', os.path.getsize(out) // 1024 // 1024, 'MB',
+      'marks', sum(q['marks'] for q in questions))

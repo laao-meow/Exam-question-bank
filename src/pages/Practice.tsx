@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { MultiCategoryPicker } from '../components/MultiCategoryPicker'
 import { ImageStack } from '../components/StoredImage'
-import { db, getSettings, live, stamp, type Attempt, type Question } from '../db'
+import { db, getSettings, live, stamp, updateRecord, type Attempt, type Question, type Subcategory } from '../db'
 import { go } from '../lib/router'
 import { allowedSeconds, chooseNext, subcategoryPool } from '../lib/weighting'
 import { formatSecs } from './AddQuestions'
@@ -248,7 +248,10 @@ function Session({ active, setActive, onEnd }: {
       <div className="card session-bar">
         <div className="session-info">
           <strong>{question.label}</strong>
-          <span className="muted small">{tags} · {question.marks} mark{question.marks === 1 ? '' : 's'}</span>
+          <span className="muted small">
+            {/* Topics stay hidden until the answer is shown, so they don't give away what the question is about. */}
+            {active.phase === 'marking' && tags ? `${tags} · ` : ''}{question.marks} mark{question.marks === 1 ? '' : 's'}
+          </span>
         </div>
         <div className={`timer ${over ? 'over' : ''} ${paused ? 'paused' : ''}`} aria-live="off">
           {over ? `+${clock(-remaining)}` : clock(Math.ceil(remaining))}
@@ -282,6 +285,7 @@ function Session({ active, setActive, onEnd }: {
             <h2>Mark scheme</h2>
             <ImageStack ids={question.schemeImageIds} label="Mark scheme" />
           </div>
+          <TopicEditor question={question} subcats={subcats} />
           <div className="card stack tight sticky-actions">
             <div className="row-buttons">
               <h2>How many marks did you get?</h2>
@@ -301,6 +305,40 @@ function Session({ active, setActive, onEnd }: {
       <p className="muted small center">
         This session: {active.totals.count} done · {active.totals.scored}/{active.totals.available} marks
       </p>
+    </div>
+  )
+}
+
+/** The question's topics, with buttons to remove one or add another (changes are saved straight away). */
+function TopicEditor({ question, subcats }: { question: Question; subcats: Subcategory[] }) {
+  const mine = live(subcats).filter((s) => s.subjectId === question.subjectId).sort(bySpecOrder)
+  const tagged = question.subcategoryIds.map((id) => subcats.find((s) => s.id === id)).filter((s): s is Subcategory => !!s)
+  const others = mine.filter((s) => !question.subcategoryIds.includes(s.id))
+  const save = (ids: string[]) => updateRecord('questions', question.id, { subcategoryIds: ids })
+  const last = question.subcategoryIds.length <= 1
+  return (
+    <div className="card stack tight">
+      <h2>Topics</h2>
+      <div className="topic-chips">
+        {tagged.map((s) => (
+          <span key={s.id} className="topic-chip">
+            {s.name}
+            <button
+              type="button"
+              disabled={last}
+              title={last ? 'A question needs at least one topic' : `Remove “${s.name}”`}
+              aria-label={`Remove topic ${s.name}`}
+              onClick={() => save(question.subcategoryIds.filter((x) => x !== s.id))}
+            >✕</button>
+          </span>
+        ))}
+      </div>
+      {others.length > 0 && (
+        <select className="topic-add" value="" aria-label="Add a topic" onChange={(e) => e.target.value && save([...question.subcategoryIds, e.target.value])}>
+          <option value="">+ Add a topic…</option>
+          {others.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
+      )}
     </div>
   )
 }

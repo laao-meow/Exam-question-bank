@@ -310,3 +310,17 @@ textarea { font: inherit; font-size: 0.95rem; border: 1px solid var(--line); bor
 .bulk-preview { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; max-height: 240px; overflow: auto; }
 .bulk-preview ul { margin: 6px 0 0; padding-left: 18px; font-size: 0.88rem; columns: 2; column-gap: 24px; }
 @media (max-width: 600px) { .bulk-preview ul { columns: 1; } }
+
+/* Question pack import */
+.progress { height: 8px; background: #eef0f3; border-radius: 999px; overflow: hidden; }
+.progress > span { display: block; height: 100%; background: var(--accent); transition: width 0.2s linear; }
+.pack-info { border: 1px solid var(--line, #e3e6eb); border-radius: var(--radius); padding: 10px 12px; }
+.pack-info p { margin: 4px 0 0; }
+
+/* Topic editing after the answer is shown */
+.topic-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.topic-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px 4px 12px; border-radius: 999px; background: #eef2ff; border: 1px solid #c7d2fe; font-size: 0.88rem; }
+.topic-chip button { border: 0; background: transparent; padding: 2px 6px; border-radius: 999px; font-size: 0.9rem; line-height: 1; color: var(--muted); min-height: 0; }
+.topic-chip button:hover:not(:disabled) { background: #dbe3ff; color: var(--danger); }
+.topic-chip button:disabled { opacity: 0.35; }
+.topic-add { max-width: 100%; }

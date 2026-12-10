@@ -17,6 +17,9 @@ Live at **https://laao-meow.github.io/Exam-question-bank/** (GitHub Pages, deplo
 - **Weighting** (`src/lib/weighting.ts`): per attempt need = marksWeight × fraction lost + timeWeight × overtime fraction (capped at 2). Older attempts fade (half-life, default 14 days). Pick a subcategory ∝ its factor (floor 0.15, never zero), then a question in it ∝ its own factor × spacing (≈1 day recovery if marks lost, ≈7 days if perfect; untried questions get ×1.5). Settings has sliders for both weights + half-life.
 - **Home:** streak calendar coloured by **marks attempted** per day relative to the **all-time** daily average (missed days count as zero): white = missed, black = very low → reds → oranges → yellow → greens (≈average) → blues (≥2×). Streak needs ≥1 question/day; days end at local midnight. Days before first use show grey.
 - **Stats:** last 7 days / last 30 days / all time (rolling). Per subject and subcategory: marks scored/attempted, %, average time per mark (target 45 s), total time. Table view + pie view (Scored vs lost / Practice share / Lost-marks share); tapping a subject's pie opens its subcategory breakdown.
+- **Practice topics:** topics are hidden while answering; after "Show answer" a Topics card lets the user remove (not the last) or add topics; saved immediately.
+- **Question packs** (`src/lib/questionPack.ts`, Subjects → "Import question pack"): one `.qbpack` file (`QBPACK1\n<json length>\n<json index><webp bytes>`) holds pre-cropped questions + mark schemes + topic tags. Import matches topics by name or spec code (creates missing), skips questions whose `sourceKey` is already in the bank (re-runnable), saves each question with its images in one transaction. Packs are built offline by `tools/question-pack/` (see its README); **packs/PDFs are never committed or published** (OCR copyright): hand the file to the user privately.
+- **Biology pack delivered (Dec 2026):** 47 OCR papers (A-level H420/01–03 2017–2025 + AS H020/01–02 2016–2025, incl. Nov 2020/21), 760 questions, 3830 marks, every MCQ its own question, inserts attached; tags hand-checked (`biology-tag-overrides.txt`). June 2019 H420/01 Q17 needs Fig. 17.2 from an insert the user didn't upload. Library shows 60 cards at a time ("Show more").
 - **Spec presets** (`src/lib/specPresets.ts`): OCR A Chemistry A H432 (45 topics), OCR A Biology A H420 (31), Pearson Edexcel Maths 9MA0 (19: P1–P10, S1–S5, M6–M9). Subjects page → "Add from exam spec / list" (also paste-a-list). Subcategories sort in spec order (`bySpecOrder`), custom ones after by name.
 
 ## Tech
@@ -30,7 +33,8 @@ Live at **https://laao-meow.github.io/Exam-question-bank/** (GitHub Pages, deplo
 1. ✅ Subjects, upload + crop, library
 2. ✅ Practice, timer, self-marking, weighting, settings
 3. ✅ Streak calendar, stats page
-4. ✅ Supabase sync + hosting (SQL already run by the user). **Not yet confirmed by the user that sync works on their real phone + computer**: ask first.
+4. ✅ Supabase sync + hosting (SQL already run by the user). **Not yet confirmed by the user that sync works on their real phone + computer**: ask first (asked Dec 2026, no answer yet; the 78 MB Biology import is a good first real test).
+4b. ✅ Question pack import + Biology past-paper pack; topic editing in Practice. Ask the user whether import + sync went smoothly and whether any tags look wrong.
 5. ⏳ **Google Drive mistake copies** (next). Agreed details: whenever **any** marks are lost, save to Drive folder `Mistakes/<Subject>/`: an **image** of question + mark scheme **and** a text note (date, score, time taken, subcategories), **and** append an entry to a running Google Doc "<Subject> – Mistakes". Getting the same question wrong again adds a **new** copy. Must queue while offline and upload later. Needs the user to create a Google Cloud OAuth client ID (web app, authorised origin `https://laao-meow.github.io`); write step-by-step instructions.
 6. ⏳ Polish, export/import backup file, final setup notes.
 

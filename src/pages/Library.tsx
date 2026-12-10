@@ -8,11 +8,15 @@ import { db, deleteQuestion, live, updateRecord, type Question } from '../db'
 import { go } from '../lib/router'
 import { formatSecs } from './AddQuestions'
 
+/** Cards shown at once; more load on request so big banks stay quick on phones. */
+const PAGE = 60
+
 export function Library() {
   const [subjectId, setSubjectId] = useState('')
   const [subcategoryId, setSubcategoryId] = useState('')
   const [search, setSearch] = useState('')
   const [open, setOpen] = useState<Question>()
+  const [limit, setLimit] = useState(PAGE)
 
   const subjects = useLiveQuery(() => db.subjects.toArray(), []) ?? []
   const subcats = useLiveQuery(() => db.subcategories.toArray(), []) ?? []
@@ -32,10 +36,10 @@ export function Library() {
   return (
     <div className="stack">
       <div className="card filters">
-        <CategoryPicker allowAll subjectId={subjectId} subcategoryId={subcategoryId} onChange={(s, c) => { setSubjectId(s); setSubcategoryId(c) }} />
+        <CategoryPicker allowAll subjectId={subjectId} subcategoryId={subcategoryId} onChange={(s, c) => { setSubjectId(s); setSubcategoryId(c); setLimit(PAGE) }} />
         <label>
           <span>Search</span>
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Paper or question number" />
+          <input value={search} onChange={(e) => { setSearch(e.target.value); setLimit(PAGE) }} placeholder="Paper or question number" />
         </label>
       </div>
       {questions && (
@@ -48,7 +52,7 @@ export function Library() {
         </div>
       )}
       <div className="q-grid">
-        {shown.map((q) => (
+        {shown.slice(0, limit).map((q) => (
           <button key={q.id} className="q-card" onClick={() => setOpen(q)}>
             <div className="q-thumb">{q.questionImageIds[0] && <StoredImage id={q.questionImageIds[0]} />}</div>
             <div className="q-meta">
@@ -61,6 +65,11 @@ export function Library() {
           </button>
         ))}
       </div>
+      {shown.length > limit && (
+        <button className="block" onClick={() => setLimit((n) => n + PAGE)}>
+          Show more ({shown.length - limit} left)
+        </button>
+      )}
       {open && <QuestionDetail question={open} onClose={() => setOpen(undefined)} />}
     </div>
   )

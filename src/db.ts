@@ -42,6 +42,8 @@ export interface Question extends Base {
   /** Where the crops came from, so already-cropped areas can be shown on the source. */
   questionRegions: Region[]
   schemeRegions: Region[]
+  /** Set on questions that came from a question pack, so the pack isn't imported twice. */
+  sourceKey?: string
 }
 
 export interface Attempt extends Base {
