@@ -1,3 +1,4 @@
+import { bySpecOrder } from '../lib/specPresets'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { BulkAddSubcats } from '../components/BulkAddSubcats'
@@ -7,7 +8,7 @@ import { SUBJECT_COLORS, addSubcategory, addSubject, countQuestions, db, live, u
 export function Categories() {
   const [bulk, setBulk] = useState(false)
   const subjects = useLiveQuery(async () => live(await db.subjects.toArray()).sort(byName), [])
-  const subcats = useLiveQuery(async () => live(await db.subcategories.toArray()).sort(byName), []) ?? []
+  const subcats = useLiveQuery(async () => live(await db.subcategories.toArray()).sort(bySpecOrder), []) ?? []
   const counts = useLiveQuery(async () => {
     const m = new Map<string, number>()
     for (const q of live(await db.questions.toArray())) {

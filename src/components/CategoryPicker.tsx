@@ -1,3 +1,4 @@
+import { bySpecOrder } from '../lib/specPresets'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { addSubcategory, addSubject, db, live } from '../db'
 
@@ -11,7 +12,7 @@ export function CategoryPicker({ subjectId, subcategoryId, onChange, allowAll }:
 }) {
   const subjects = useLiveQuery(async () => live(await db.subjects.toArray()).sort(byName), []) ?? []
   const subcats = useLiveQuery(
-    async () => (subjectId ? live(await db.subcategories.where('subjectId').equals(subjectId).toArray()).sort(byName) : []),
+    async () => (subjectId ? live(await db.subcategories.where('subjectId').equals(subjectId).toArray()).sort(bySpecOrder) : []),
     [subjectId],
   ) ?? []
 

@@ -1,6 +1,6 @@
+import { bySpecOrder } from '../lib/specPresets'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
-import { byName } from '../components/CategoryPicker'
 import { MultiCategoryPicker } from '../components/MultiCategoryPicker'
 import { ImageStack } from '../components/StoredImage'
 import { db, getSettings, live, stamp, type Attempt, type Question } from '../db'
@@ -67,7 +67,7 @@ export function Practice() {
 /* ---------------- Setup ---------------- */
 
 async function loadPool(subjectId: string, picked: string[]) {
-  const subcats = live(await db.subcategories.where('subjectId').equals(subjectId).toArray()).sort(byName)
+  const subcats = live(await db.subcategories.where('subjectId').equals(subjectId).toArray()).sort(bySpecOrder)
   const ids = picked.length ? picked : subcats.map((s) => s.id)
   const questions = live(await db.questions.where('subjectId').equals(subjectId).toArray()).filter((q) =>
     q.subcategoryIds.some((c) => ids.includes(c)),

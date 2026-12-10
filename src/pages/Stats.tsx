@@ -1,3 +1,4 @@
+import { bySpecOrder } from '../lib/specPresets'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { byName } from '../components/CategoryPicker'
@@ -35,7 +36,7 @@ export function Stats() {
     const from = periodStart(period)
     const attempts = live(await db.attempts.where('at').aboveOrEqual(from).toArray())
     const subjects = live(await db.subjects.toArray()).sort(byName)
-    const subcats = live(await db.subcategories.toArray()).sort(byName)
+    const subcats = live(await db.subcategories.toArray()).sort(bySpecOrder)
     return { ...aggregate(attempts), subjects, subcats }
   }, [period])
 

@@ -124,3 +124,18 @@ export const SPEC_PRESETS: SpecPreset[] = [
     ],
   },
 ]
+
+/** Position of each built-in spec topic within its spec, by name (case-insensitive). */
+const SPEC_POSITION = new Map<string, number>()
+for (const p of SPEC_PRESETS) p.topics.forEach((t, i) => SPEC_POSITION.set(t.toLowerCase(), i))
+
+/**
+ * Sort subcategories in spec order: topics from a built-in spec keep the spec's order,
+ * anything else follows, sorted by name (numbers compared as numbers).
+ */
+export function bySpecOrder(a: { name: string }, b: { name: string }) {
+  const pa = SPEC_POSITION.get(a.name.trim().toLowerCase()) ?? Infinity
+  const pb = SPEC_POSITION.get(b.name.trim().toLowerCase()) ?? Infinity
+  if (pa !== pb) return pa - pb
+  return a.name.localeCompare(b.name, undefined, { numeric: true })
+}
