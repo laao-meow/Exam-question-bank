@@ -17,44 +17,46 @@ const MAX_FACTOR = 8
 export type Weights = Pick<SettingsRow, 'marksWeight' | 'timeWeight' | 'halfLifeDays'>
 
 /** How badly an attempt went: lost-marks fraction and overtime fraction, scaled by the settings. */
-export function attemptNeed(a: Pick<Attempt, 'marksAvailable' | 'marksScored' | 'secondsTaken' | 'secondsAllowed'>, w: Weights) {
-  const lost = a.marksAvailable > 0 ? 1 - a.marksScored / a.marksAvailable : 0
-  const over = a.secondsAllowed > 0 ? Math.min(MAX_OVERTIME, Math.max(0, a.secondsTaken / a.secondsAllowed - 1)) : 0
-  return w.marksWeight * lost + w.timeWeight * over
+function attemptNeed(attempt: Pick<Attempt, 'marksAvailable' | 'marksScored' | 'secondsTaken' | 'secondsAllowed'>, weights: Weights) {
+  const lost = attempt.marksAvailable > 0 ? 1 - attempt.marksScored / attempt.marksAvailable : 0
+  // No time allowed (non official questions) means no overtime.
+  const over = attempt.secondsAllowed > 0 ? Math.min(MAX_OVERTIME, Math.max(0, attempt.secondsTaken / attempt.secondsAllowed - 1)) : 0
+  return weights.marksWeight * lost + weights.timeWeight * over
 }
 
 /** Older attempts count less: half as much every `halfLifeDays`. */
-export const ageWeight = (at: number, now: number, halfLifeDays: number) =>
+const ageWeight = (at: number, now: number, halfLifeDays: number) =>
   Math.pow(0.5, Math.max(0, now - at) / (Math.max(0.5, halfLifeDays) * DAY))
 
 /** Typical need for an average attempt under the current settings, so the scale stays fair when sliders change. */
-const baseline = (w: Weights) => BASELINE * Math.max(0.1, w.marksWeight + w.timeWeight * 0.5) / 1.5
+const baseline = (weights: Weights) => BASELINE * Math.max(0.1, weights.marksWeight + weights.timeWeight * 0.5) / 1.5
 
 /**
  * Relative frequency factor from a set of attempts: 1 = average, above 1 = shown more,
  * below 1 = shown less (consistently perfect and on time).
  */
-export function frequencyFactor(attempts: Attempt[], w: Weights, now = Date.now()) {
-  const b = baseline(w)
-  let sum = b * PRIOR_WEIGHT
-  let weight = PRIOR_WEIGHT
-  for (const a of attempts) {
-    const aw = ageWeight(a.at, now, w.halfLifeDays)
-    sum += aw * attemptNeed(a, w)
-    weight += aw
+export function frequencyFactor(attempts: Attempt[], weights: Weights, now = Date.now()) {
+  const typicalNeed = baseline(weights)
+  // An age-weighted average of each attempt's need, starting from a "typical" prior so a single attempt can't swing it.
+  let needSum = typicalNeed * PRIOR_WEIGHT
+  let weightSum = PRIOR_WEIGHT
+  for (const attempt of attempts) {
+    const age = ageWeight(attempt.at, now, weights.halfLifeDays)
+    needSum += age * attemptNeed(attempt, weights)
+    weightSum += age
   }
-  const avg = sum / weight
-  return Math.min(MAX_FACTOR, Math.max(MIN_FACTOR, avg / b))
+  const averageNeed = needSum / weightSum
+  return Math.min(MAX_FACTOR, Math.max(MIN_FACTOR, averageNeed / typicalNeed))
 }
 
 /**
  * Spacing: a question you just did shouldn't come straight back. It recovers over ~1 day
  * if you lost marks, ~1 week if you got full marks on time.
  */
-export function recencyFactor(lastAttempt: Attempt | undefined, w: Weights, now = Date.now()) {
+function recencyFactor(lastAttempt: Attempt | undefined, weights: Weights, now = Date.now()) {
   if (!lastAttempt) return 1.5 // never tried: a little boost
   const days = (now - lastAttempt.at) / DAY
-  const need = attemptNeed(lastAttempt, w)
+  const need = attemptNeed(lastAttempt, weights)
   const recoverDays = need > 0.001 ? 1 : 7
   return Math.max(0.05, 1 - Math.exp(-days / recoverDays))
 }
@@ -130,25 +132,26 @@ export function subcategoryPool(
   return entries
 }
 
-function weightedPick<T>(items: T[], weight: (t: T) => number, rnd: () => number): T | undefined {
-  const ws = items.map((i) => Math.max(0, weight(i)))
-  const total = ws.reduce((a, b) => a + b, 0)
+/** Pick one item at random, each with a chance proportional to its weight. */
+function weightedPick<T>(items: T[], weight: (item: T) => number, rnd: () => number): T | undefined {
+  const weights = items.map((item) => Math.max(0, weight(item)))
+  const total = weights.reduce((sum, w) => sum + w, 0)
   if (!total) return items[Math.floor(rnd() * items.length)]
-  let r = rnd() * total
+  let target = rnd() * total
   for (let i = 0; i < items.length; i++) {
-    r -= ws[i]
-    if (r <= 0) return items[i]
+    target -= weights[i]
+    if (target <= 0) return items[i]
   }
   return items[items.length - 1]
 }
 
-function groupBy<T>(rows: T[], key: (t: T) => string) {
-  const m = new Map<string, T[]>()
-  for (const r of rows) {
-    const k = key(r)
-    const l = m.get(k)
-    if (l) l.push(r)
-    else m.set(k, [r])
+function groupBy<T>(rows: T[], keyOf: (row: T) => string) {
+  const groups = new Map<string, T[]>()
+  for (const row of rows) {
+    const key = keyOf(row)
+    const group = groups.get(key)
+    if (group) group.push(row)
+    else groups.set(key, [row])
   }
-  return m
+  return groups
 }

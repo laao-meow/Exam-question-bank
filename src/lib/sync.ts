@@ -94,15 +94,9 @@ const PAGE = 500
 let running: Promise<void> | undefined
 let again = false
 let timer: ReturnType<typeof setTimeout> | undefined
-let remoteFactory: () => Promise<Remote | undefined> = supabaseRemote
-
-/** For tests: use a different backend. */
-export function setRemoteFactory(f: () => Promise<Remote | undefined>) {
-  remoteFactory = f
-}
 
 /** Sync soon (debounced), e.g. after a local change. */
-export function scheduleSync(delayMs = 2000) {
+function scheduleSync(delayMs = 2000) {
   clearTimeout(timer)
   timer = setTimeout(() => void syncNow(), delayMs)
 }
@@ -126,7 +120,7 @@ export function syncNow(): Promise<void> {
 }
 
 async function syncOnce() {
-  const remote = await remoteFactory().catch(() => undefined)
+  const remote = await supabaseRemote().catch(() => undefined)
   if (!remote) return setStatus({ state: 'off', error: undefined })
   if (!navigator.onLine) return setStatus({ state: 'offline' })
   // A different account signed in on this device: start the download from scratch.
@@ -172,15 +166,20 @@ async function push(remote: Remote) {
   }
 }
 
-async function uploadImages(remote: Remote) {
+/** Every image the bank uses: question and mark scheme crops, plus pictures of Pencil writing saved with mistakes. */
+async function referencedImageIds() {
   const ids = new Set<string>()
   for (const q of await db.questions.toArray()) {
     if (q.deleted) continue
-    q.questionImageIds.forEach((i) => ids.add(i))
-    q.schemeImageIds.forEach((i) => ids.add(i))
+    q.questionImageIds.forEach((id) => ids.add(id))
+    q.schemeImageIds.forEach((id) => ids.add(id))
   }
-  // Pictures of Pencil writing saved with mistakes.
   for (const a of await db.attempts.toArray()) if (!a.deleted && a.workImageId) ids.add(a.workImageId)
+  return ids
+}
+
+async function uploadImages(remote: Remote) {
+  const ids = await referencedImageIds()
   const todo = (await db.blobs.bulkGet([...ids])).filter((b) => b && !b.uploaded)
   setStatus({ pendingImages: todo.length })
   await runLimited(todo, 4, async (b) => {
@@ -223,14 +222,7 @@ async function applyRemote(rows: RemoteRow[]) {
 
 /** Download images this device doesn't have yet, so everything works offline later. */
 async function fetchMissingImages(remote: Remote) {
-  const ids = new Set<string>()
-  for (const q of await db.questions.toArray()) {
-    if (q.deleted) continue
-    q.questionImageIds.forEach((i) => ids.add(i))
-    q.schemeImageIds.forEach((i) => ids.add(i))
-  }
-  // Pictures of Pencil writing saved with mistakes.
-  for (const a of await db.attempts.toArray()) if (!a.deleted && a.workImageId) ids.add(a.workImageId)
+  const ids = await referencedImageIds()
   const have = await db.blobs.bulkGet([...ids])
   const missing = [...ids].filter((_, i) => !have[i])
   if (!missing.length) return

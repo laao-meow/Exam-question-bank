@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react'
 import { StreakCalendar } from '../components/StreakCalendar'
 import { db, live } from '../db'
 import { go } from '../lib/router'
-import { aggregate, countAttempts, formatDuration, periodStart } from '../lib/stats'
+import { formatDuration, percent } from '../lib/format'
+import { aggregate, countAttempts, periodStart } from '../lib/stats'
 
 export function Home() {
   const data = useLiveQuery(async () => {
@@ -32,7 +33,7 @@ export function Home() {
       {week && (
         <div className="tiles">
           <div className="card tile"><strong>{week.questions}</strong><span>questions this week</span></div>
-          <div className="card tile"><strong>{weekExam.attempted ? Math.round((weekExam.scored / weekExam.attempted) * 100) : 0}%</strong><span>marks scored this week (Exam)</span></div>
+          <div className="card tile"><strong>{percent(weekExam.scored, weekExam.attempted)}%</strong><span>marks scored this week (Exam)</span></div>
           <div className="card tile"><strong>{formatDuration(week.seconds)}</strong><span>time this week</span></div>
           <div className="card tile"><strong>{data?.questions}</strong><span>questions in your bank ({data?.subjects} subjects)</span></div>
         </div>
@@ -48,13 +49,13 @@ export function Home() {
 }
 
 function useNarrow() {
-  const q = '(max-width: 700px)'
-  const [n, setN] = useState(() => matchMedia(q).matches)
+  const query = '(max-width: 700px)'
+  const [narrow, setNarrow] = useState(() => matchMedia(query).matches)
   useEffect(() => {
-    const m = matchMedia(q)
-    const on = () => setN(m.matches)
-    m.addEventListener('change', on)
-    return () => m.removeEventListener('change', on)
+    const media = matchMedia(query)
+    const update = () => setNarrow(media.matches)
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
   }, [])
-  return n
+  return narrow
 }

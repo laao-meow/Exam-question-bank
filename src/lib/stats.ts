@@ -12,12 +12,13 @@ export type CountedAttempt = Attempt & { official: boolean }
  */
 export function countAttempts(attempts: Attempt[], questions: Pick<Question, 'id' | 'official' | 'sourceKey'>[]): CountedAttempt[] {
   const byId = new Map(questions.map((q) => [q.id, q]))
-  return attempts.map((a) => {
-    const q = byId.get(a.questionId)
-    const official = q ? isExam(q) : a.official ?? true
-    if (official) return { ...a, official }
-    const correct = a.marksAvailable > 0 && a.marksScored >= a.marksAvailable
-    return { ...a, official, marksAvailable: 1, marksScored: correct ? 1 : 0, secondsAllowed: 0 }
+  return attempts.map((attempt) => {
+    const question = byId.get(attempt.questionId)
+    // A deleted question falls back to the type recorded with the attempt (older attempts: Exam).
+    const official = question ? isExam(question) : attempt.official ?? true
+    if (official) return { ...attempt, official }
+    const correct = attempt.marksAvailable > 0 && attempt.marksScored >= attempt.marksAvailable
+    return { ...attempt, official, marksAvailable: 1, marksScored: correct ? 1 : 0, secondsAllowed: 0 }
   })
 }
 
@@ -47,17 +48,17 @@ export interface DayTotal {
 }
 
 export function dailyTotals(attempts: Attempt[]) {
-  const m = new Map<string, DayTotal>()
-  for (const a of attempts) {
-    const k = dayKey(a.at)
-    const t = m.get(k) ?? { marks: 0, questions: 0, scored: 0, seconds: 0 }
-    t.marks += a.marksAvailable
-    t.scored += a.marksScored
-    t.questions += 1
-    t.seconds += a.secondsTaken
-    m.set(k, t)
+  const byDay = new Map<string, DayTotal>()
+  for (const attempt of attempts) {
+    const day = dayKey(attempt.at)
+    const totals = byDay.get(day) ?? { marks: 0, questions: 0, scored: 0, seconds: 0 }
+    totals.marks += attempt.marksAvailable
+    totals.scored += attempt.marksScored
+    totals.questions += 1
+    totals.seconds += attempt.secondsTaken
+    byDay.set(day, totals)
   }
-  return m
+  return byDay
 }
 
 /**
@@ -80,24 +81,25 @@ export function dailyAverage(days: Map<string, DayTotal>, now = Date.now()) {
 
 /** Current streak (alive until midnight if today isn't done yet) and longest ever. */
 export function streaks(days: Map<string, DayTotal>, now = Date.now()) {
-  const has = (d: Date) => (days.get(dayKey(d))?.questions ?? 0) > 0
+  const didSomething = (date: Date) => (days.get(dayKey(date))?.questions ?? 0) > 0
   const today = startOfDay(now)
+  // Count back from today (or yesterday, if today isn't done yet).
   let current = 0
-  let d = has(today) ? today : addDays(today, -1)
-  while (has(d)) {
+  let date = didSomething(today) ? today : addDays(today, -1)
+  while (didSomething(date)) {
     current++
-    d = addDays(d, -1)
+    date = addDays(date, -1)
   }
   let longest = 0
   let run = 0
-  let prev: Date | undefined
-  for (const k of [...days.keys()].sort()) {
-    const day = new Date(k + 'T00:00:00')
-    run = prev && dayKey(addDays(prev, 1)) === k ? run + 1 : 1
+  let previous: Date | undefined
+  for (const key of [...days.keys()].sort()) {
+    const day = new Date(key + 'T00:00:00')
+    run = previous && dayKey(addDays(previous, 1)) === key ? run + 1 : 1
     longest = Math.max(longest, run)
-    prev = day
+    previous = day
   }
-  return { current, longest, doneToday: has(today) }
+  return { current, longest, doneToday: didSomething(today) }
 }
 
 /** The calendar colour scale: white (missed) → black → reds → oranges → yellow → greens → blues. */
@@ -119,8 +121,8 @@ export const MISSED_COLOR = '#ffffff'
 export function heatColor(marks: number, average: number) {
   if (marks <= 0) return MISSED_COLOR
   if (average <= 0) return HEAT_STEPS[6].color
-  const r = marks / average
-  return HEAT_STEPS.find((s) => r < s.upTo)!.color
+  const ratio = marks / average
+  return HEAT_STEPS.find((step) => ratio < step.upTo)!.color
 }
 
 /* ---------------- Stats page aggregation ---------------- */
@@ -152,39 +154,30 @@ export function aggregate(attempts: CountedAttempt[], includeNon = true) {
   const total = empty()
   const bySubject = new Map<string, Agg>()
   const bySub = new Map<string, Agg>()
-  const add = (a: Agg, x: CountedAttempt, share: number) => {
-    if (x.official) {
-      a.examAttempted += x.marksAvailable
-      a.examSeconds += x.secondsTaken
+  const add = (into: Agg, attempt: CountedAttempt, share: number) => {
+    if (attempt.official) {
+      into.examAttempted += attempt.marksAvailable
+      into.examSeconds += attempt.secondsTaken
     }
-    a.seconds += x.secondsTaken
-    if (!x.official && !includeNon) return
-    a.attempted += x.marksAvailable
-    a.scored += x.marksScored
-    a.questions += 1
-    a.attemptedShare += x.marksAvailable * share
-    a.lostShare += (x.marksAvailable - x.marksScored) * share
+    into.seconds += attempt.secondsTaken
+    if (!attempt.official && !includeNon) return
+    into.attempted += attempt.marksAvailable
+    into.scored += attempt.marksScored
+    into.questions += 1
+    into.attemptedShare += attempt.marksAvailable * share
+    into.lostShare += (attempt.marksAvailable - attempt.marksScored) * share
   }
-  for (const x of attempts) {
-    add(total, x, 1)
-    const s = bySubject.get(x.subjectId) ?? empty()
-    add(s, x, 1)
-    bySubject.set(x.subjectId, s)
-    const n = x.subcategoryIds.length || 1
-    for (const c of x.subcategoryIds) {
-      const a = bySub.get(c) ?? empty()
-      add(a, x, 1 / n)
-      bySub.set(c, a)
+  for (const attempt of attempts) {
+    add(total, attempt, 1)
+    const subjectAgg = bySubject.get(attempt.subjectId) ?? empty()
+    add(subjectAgg, attempt, 1)
+    bySubject.set(attempt.subjectId, subjectAgg)
+    const subcatCount = attempt.subcategoryIds.length || 1
+    for (const subcatId of attempt.subcategoryIds) {
+      const subcatAgg = bySub.get(subcatId) ?? empty()
+      add(subcatAgg, attempt, 1 / subcatCount)
+      bySub.set(subcatId, subcatAgg)
     }
   }
   return { total, bySubject, bySub }
-}
-
-export function formatDuration(secs: number) {
-  const s = Math.round(secs)
-  const h = Math.floor(s / 3600)
-  const m = Math.floor((s % 3600) / 60)
-  if (h) return `${h}h ${m}m`
-  if (m) return `${m}m ${s % 60}s`
-  return `${s}s`
 }

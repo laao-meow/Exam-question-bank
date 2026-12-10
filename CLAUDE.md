@@ -32,6 +32,7 @@ Live at **https://laao-meow.github.io/Exam-question-bank/** (GitHub Pages, deplo
 - Sync (`src/lib/sync.ts`, `src/lib/cloud.ts`): Supabase email+password auth. One table `public.records` (user_id, kind, id, data jsonb, updated_at, deleted, seq) with RLS + a trigger for "newest updated_at wins" and an increasing `seq` for pulls. Images go to private storage bucket `images/<user_id>/<blob_id>`. Local edits get `_dirty: 1` via Dexie hooks; transactions marked with the `REMOTE` symbol don't re-dirty. SQL: `supabase/schema.sql` (multi-statement) and `supabase/schema-single.sql` (one statement).
 - Supabase project details are public by design and built in via `.env.production` (URL `https://hfzmheredyfszvrwcjqw.supabase.co`, publishable key).
 - Setup guide for the user: `SETUP.md`.
+- Code layout (tidied Dec 2026): shared helpers in `src/lib/format.ts` (plurals, %, durations, marks check) and `src/lib/storage.ts` (`useStoredFlag`, `readJson`); `<Switch>` and `<Segmented>` components; `KindFilter`/`matchesKind` in `src/db.ts`. Big pages are split into folders: `pages/practice/` (session logic in `session.ts`), `pages/stats/`, `pages/library/`, `pages/add/`; ink drawing in `src/lib/ink.ts` + `ScratchToolbar.tsx`. Refactor checks: screenshots of every page (desktop/phone/iPad) compared pixel-for-pixel before/after.
 
 ## Status
 1. ✅ Subjects, upload + crop, library

@@ -2,19 +2,20 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { DEFAULT_SETTINGS, getSettings, saveSettings } from '../db'
 import { frequencyFactor } from '../lib/weighting'
 import { SyncCard } from '../components/SyncCard'
+import { Switch } from '../components/Switch'
 
 export function Settings() {
-  const s = useLiveQuery(getSettings, [])
-  if (!s) return null
+  const settings = useLiveQuery(getSettings, [])
+  if (!settings) return null
 
   // Worked examples so the sliders mean something: 5 recent attempts all like this.
   const example = (lostFrac: number, overFrac: number) => {
     const at = Date.now()
-    const a = Array.from({ length: 5 }, () => ({
+    const attempts = Array.from({ length: 5 }, () => ({
       marksAvailable: 10, marksScored: 10 * (1 - lostFrac),
       secondsAllowed: 450, secondsTaken: 450 * (1 + overFrac), at,
     }))
-    return frequencyFactor(a as never, s, at).toFixed(1)
+    return frequencyFactor(attempts as never, settings, at).toFixed(1)
   }
 
   return (
@@ -23,13 +24,9 @@ export function Settings() {
       <SyncCard />
       <div className="card stack tight">
         <h2>Google Drive</h2>
-        <label className="switch-row">
-          <input type="checkbox" role="switch" checked={s.driveUpload !== false} onChange={(e) => saveSettings({ driveUpload: e.target.checked })} />
-          <span className="switch" aria-hidden="true" />
-          <span>Upload mistakes to Google Drive</span>
-        </label>
+        <Switch label="Upload mistakes to Google Drive" checked={settings.driveUpload !== false} onChange={(on) => saveSettings({ driveUpload: on })} />
         <p className="muted small">
-          {s.driveUpload !== false
+          {settings.driveUpload !== false
             ? 'When you lose marks, a copy of the question (with any Pencil writing) is queued for your Google Drive.'
             : 'Off: mistakes (and your writing) are still kept in the app, but are never copied to Google Drive, even if you turn this back on later.'}
           {' '}Connecting Google Drive is coming soon; until then, copies wait in the app.
@@ -40,21 +37,21 @@ export function Settings() {
         <Slider
           label="Lost marks weight"
           hint="How strongly losing marks makes a subcategory and question come back more often."
-          value={s.marksWeight} min={0} max={3} step={0.1}
+          value={settings.marksWeight} min={0} max={3} step={0.1}
           format={(v) => `${v.toFixed(1)}×`}
           onChange={(v) => saveSettings({ marksWeight: v })}
         />
         <Slider
           label="Over-time weight"
           hint="How strongly going over the time limit makes it come back more often. Going 100% over (twice the time) counts like losing every mark at 1.0×."
-          value={s.timeWeight} min={0} max={3} step={0.1}
+          value={settings.timeWeight} min={0} max={3} step={0.1}
           format={(v) => `${v.toFixed(1)}×`}
           onChange={(v) => saveSettings({ timeWeight: v })}
         />
         <Slider
           label="Old results fade after"
           hint="An attempt this many days old counts half as much as one from today."
-          value={s.halfLifeDays} min={2} max={60} step={1}
+          value={settings.halfLifeDays} min={2} max={60} step={1}
           format={(v) => `${v} days`}
           onChange={(v) => saveSettings({ halfLifeDays: v })}
         />

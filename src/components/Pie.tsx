@@ -11,7 +11,7 @@ export interface Slice {
 
 /** Categorical palette, assigned in this fixed order (never cycled). */
 export const SERIES = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647']
-export const OTHER = '#9ca3af'
+const OTHER = '#9ca3af'
 export const TRACK = '#e5e7eb'
 
 /** Keep at most 8 slices: the 7 largest plus "Other". Colours stay with their entity. */

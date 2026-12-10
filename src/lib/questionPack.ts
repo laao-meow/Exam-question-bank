@@ -60,16 +60,17 @@ const codeOf = (name: string) => /^\d+(\.\d+)+/.exec(name.trim())?.[0]
 async function topicIds(subjectId: string, topics: string[]): Promise<string[]> {
   const existing = live(await db.subcategories.where('subjectId').equals(subjectId).toArray())
   const out: string[] = []
-  for (const t of topics) {
-    const byName = existing.find((c) => c.name.trim().toLowerCase() === t.toLowerCase())
-    const code = codeOf(t)
+  for (const topic of topics) {
+    // Match an existing topic by name, or by its spec code (e.g. "2.1.3").
+    const byName = existing.find((c) => c.name.trim().toLowerCase() === topic.toLowerCase())
+    const code = codeOf(topic)
     const byCode = code ? existing.find((c) => codeOf(c.name) === code) : undefined
     const found = byName ?? byCode
     if (found) out.push(found.id)
     else {
-      const c = await addSubcategory(subjectId, t)
-      existing.push(c)
-      out.push(c.id)
+      const created = await addSubcategory(subjectId, topic)
+      existing.push(created)
+      out.push(created.id)
     }
   }
   return out
@@ -90,21 +91,21 @@ export async function importPack(
   const have = await importedKeys()
   const todo = pack.index.questions.filter((q) => !have.has(q.key))
   const imageBlob = (i: number) => {
-    const im = pack.index.images[i]
-    const start = pack.dataStart + im.o
-    return pack.file.slice(start, start + im.l, 'image/webp')
+    const entry = pack.index.images[i]
+    const start = pack.dataStart + entry.o
+    return pack.file.slice(start, start + entry.l, 'image/webp')
   }
   let added = 0
   onProgress(0, todo.length)
   for (const pq of todo) {
     const blobs: StoredBlob[] = []
     const make = async (i: number) => {
-      const im = pack.index.images[i]
+      const entry = pack.index.images[i]
       // Copy the bytes out of the file: IndexedDB can't keep a reference to a file the user picked.
       const blob = new Blob([await imageBlob(i).arrayBuffer()], { type: 'image/webp' })
-      const b: StoredBlob = { id: uid(), blob, width: im.w, height: im.h }
-      blobs.push(b)
-      return b.id
+      const stored: StoredBlob = { id: uid(), blob, width: entry.w, height: entry.h }
+      blobs.push(stored)
+      return stored.id
     }
     const questionImageIds: string[] = []
     for (const i of pq.q) questionImageIds.push(await make(i))

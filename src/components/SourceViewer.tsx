@@ -96,10 +96,11 @@ function PageView({ page, source, loaded, regions, drawKind, drawEnabled, onDraw
   }, [visible, loaded, page])
 
   const pos = (e: RPointerEvent) => {
-    const r = wrap.current!.getBoundingClientRect()
+    // Pointer position as a 0–1 fraction of the page, clamped to its edges.
+    const box = wrap.current!.getBoundingClientRect()
     return {
-      x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)),
-      y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)),
+      x: Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)),
+      y: Math.min(1, Math.max(0, (e.clientY - box.top) / box.height)),
     }
   }
   const down = (e: RPointerEvent) => {
@@ -107,20 +108,20 @@ function PageView({ page, source, loaded, regions, drawKind, drawEnabled, onDraw
     if ((e.target as HTMLElement).closest('button')) return
     e.preventDefault()
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-    const p = pos(e)
-    setDrag({ x0: p.x, y0: p.y, x1: p.x, y1: p.y })
+    const point = pos(e)
+    setDrag({ x0: point.x, y0: point.y, x1: point.x, y1: point.y })
   }
   const move = (e: RPointerEvent) => {
     if (!drag) return
-    const p = pos(e)
-    setDrag({ ...drag, x1: p.x, y1: p.y })
+    const point = pos(e)
+    setDrag({ ...drag, x1: point.x, y1: point.y })
   }
   const up = () => {
     if (!drag) return
-    const r = norm(drag)
+    const rect = norm(drag)
     setDrag(undefined)
     // Ignore accidental clicks.
-    if (r.w > 0.02 && r.h > 0.01) onDraw({ sourceId: source.id, page, ...r })
+    if (rect.w > 0.02 && rect.h > 0.01) onDraw({ sourceId: source.id, page, ...rect })
   }
 
   return (

@@ -3,7 +3,7 @@ import numpy as np
 from PIL import Image
 sys.path.insert(0, os.path.dirname(__file__))
 from pdfx import segments
-from pair import papers, key, B
+from pair import key, B
 
 OUT = B + '/../out'
 QZ, MZ = 2.0, 1.6
@@ -79,7 +79,6 @@ def inserts():
     out = {}
     for f in glob.glob(B + '/past_papers/*IN*.pdf'):
         d = pymupdf.open(f)
-        t = re.sub(r'\s+', '', ' '.join(d[i].get_text() for i in range(len(d))))
         s, code, _ = key(f)
         kn = (s + '_' + code).replace(' ', '').replace('/', '-')
         pages = []

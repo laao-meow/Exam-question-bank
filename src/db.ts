@@ -51,6 +51,11 @@ export interface Question extends Base {
 /** Whether a question counts as an official exam question. */
 export const isExam = (q: Pick<Question, 'official' | 'sourceKey'>) => q.official ?? !!q.sourceKey
 
+/** Which questions to show: everything, Exam questions only, or Non official only. */
+export type KindFilter = 'all' | 'exam' | 'non'
+export const KIND_LABELS: Record<KindFilter, string> = { all: 'All questions', exam: 'Exam only', non: 'Non official only' }
+export const matchesKind = (q: Pick<Question, 'official' | 'sourceKey'>, kind: KindFilter) => kind === 'all' || isExam(q) === (kind === 'exam')
+
 export interface Attempt extends Base {
   questionId: string
   subjectId: string

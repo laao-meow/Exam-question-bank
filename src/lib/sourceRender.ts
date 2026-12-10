@@ -15,13 +15,14 @@ export interface LoadedSource {
 const cache = new Map<string, Promise<LoadedSource>>()
 
 export function loadSource(src: SourceDoc): Promise<LoadedSource> {
-  let p = cache.get(src.id)
-  if (!p) {
-    p = open(src)
-    cache.set(src.id, p)
-    p.catch(() => cache.delete(src.id))
+  let loading = cache.get(src.id)
+  if (!loading) {
+    loading = open(src)
+    cache.set(src.id, loading)
+    // Don't keep a failed load, so the next call tries again.
+    loading.catch(() => cache.delete(src.id))
   }
-  return p
+  return loading
 }
 
 export function forgetSource(id: string) {
@@ -40,16 +41,16 @@ async function openPdf(data: ArrayBuffer): Promise<LoadedSource> {
   return {
     pageCount: pdf.numPages,
     async pageSize(page) {
-      const vp = (await pdf.getPage(page + 1)).getViewport({ scale: 1 })
-      return { width: vp.width, height: vp.height }
+      const viewport = (await pdf.getPage(page + 1)).getViewport({ scale: 1 })
+      return { width: viewport.width, height: viewport.height }
     },
     async render(page, scale) {
-      const p = await pdf.getPage(page + 1)
-      const viewport = p.getViewport({ scale })
+      const pdfPage = await pdf.getPage(page + 1)
+      const viewport = pdfPage.getViewport({ scale })
       const canvas = document.createElement('canvas')
       canvas.width = Math.ceil(viewport.width)
       canvas.height = Math.ceil(viewport.height)
-      await p.render({ canvas, viewport, background: '#ffffff' }).promise
+      await pdfPage.render({ canvas, viewport, background: '#ffffff' }).promise
       return canvas
     },
   }
@@ -108,34 +109,36 @@ const MAX_CROP_SIDE = 2400
 export async function cropRegions(regions: Region[]): Promise<string[]> {
   const ids: string[] = []
   const pageCanvases = new Map<string, HTMLCanvasElement>()
-  for (const r of regions) {
-    const src = await db.sources.get(r.sourceId)
+  for (const region of regions) {
+    const src = await db.sources.get(region.sourceId)
     if (!src) throw new Error('Source document was deleted')
-    const key = `${r.sourceId}:${r.page}`
+    // Render each page once, even when several regions come from it.
+    const key = `${region.sourceId}:${region.page}`
     let page = pageCanvases.get(key)
     if (!page) {
-      page = await (await loadSource(src)).render(r.page, src.kind === 'pdf' ? PDF_CROP_SCALE : 1)
+      page = await (await loadSource(src)).render(region.page, src.kind === 'pdf' ? PDF_CROP_SCALE : 1)
       pageCanvases.set(key, page)
     }
-    const sx = Math.round(r.x * page.width)
-    const sy = Math.round(r.y * page.height)
-    const sw = Math.max(1, Math.round(r.w * page.width))
-    const sh = Math.max(1, Math.round(r.h * page.height))
-    const shrink = Math.min(1, MAX_CROP_SIDE / Math.max(sw, sh))
+    // Region is stored as 0–1 fractions; turn it into pixels, then shrink big crops.
+    const left = Math.round(region.x * page.width)
+    const top = Math.round(region.y * page.height)
+    const width = Math.max(1, Math.round(region.w * page.width))
+    const height = Math.max(1, Math.round(region.h * page.height))
+    const shrink = Math.min(1, MAX_CROP_SIDE / Math.max(width, height))
     const out = document.createElement('canvas')
-    out.width = Math.round(sw * shrink)
-    out.height = Math.round(sh * shrink)
-    out.getContext('2d')!.drawImage(page, sx, sy, sw, sh, 0, 0, out.width, out.height)
+    out.width = Math.round(width * shrink)
+    out.height = Math.round(height * shrink)
+    out.getContext('2d')!.drawImage(page, left, top, width, height, 0, 0, out.width, out.height)
     const blob = await canvasToBlob(out)
     ids.push(await saveBlob(blob, out.width, out.height))
   }
   return ids
 }
 
-async function canvasToBlob(c: HTMLCanvasElement): Promise<Blob> {
-  const webp = await new Promise<Blob | null>((res) => c.toBlob(res, 'image/webp', 0.9))
+async function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+  const webp = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/webp', 0.9))
   if (webp && webp.type === 'image/webp') return webp
-  const png = await new Promise<Blob | null>((res) => c.toBlob(res, 'image/png'))
+  const png = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/png'))
   if (!png) throw new Error('Could not encode image')
   return png
 }

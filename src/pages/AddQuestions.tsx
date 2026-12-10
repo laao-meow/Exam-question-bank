@@ -1,12 +1,12 @@
+import { isValidMarks, plural } from '../lib/format'
+import { useStoredFlag } from '../lib/storage'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
-import { ExamToggle } from '../components/ExamToggle'
-import { MultiCategoryPicker } from '../components/MultiCategoryPicker'
 import { SourceViewer, type ShownRegion } from '../components/SourceViewer'
 import { db, deleteSource, live, stamp, type Question, type Region } from '../db'
 import { cropRegions, forgetSource, importFile } from '../lib/sourceRender'
-
-type Mode = 'question' | 'scheme'
+import { AddToolbar, type Mode } from './add/AddToolbar'
+import { DetailsPanel } from './add/DetailsPanel'
 
 const coarsePointer = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
 
@@ -17,8 +17,8 @@ export function AddQuestions() {
   const [paperId, setPaperId] = useState('')
   const [schemeId, setSchemeId] = useState('')
   const [mode, setMode] = useState<Mode>('question')
-  const [qRegions, setQRegions] = useState<Region[]>([])
-  const [sRegions, setSRegions] = useState<Region[]>([])
+  const [questionRegions, setQuestionRegions] = useState<Region[]>([])
+  const [schemeRegions, setSchemeRegions] = useState<Region[]>([])
   const [drawOn, setDrawOn] = useState(!coarsePointer)
 
   const [prefix, setPrefix] = useState('')
@@ -28,14 +28,10 @@ export function AddQuestions() {
   const [subjectId, setSubjectId] = useState('')
   const [subcategoryIds, setSubcategoryIds] = useState<string[]>([])
   // Exam / Non official: remembered between saves (and visits), so a run of questions from one source is quick.
-  const [official, setOfficialState] = useState(() => localStorage.getItem('qb.addOfficial') === '1')
-  const setOfficial = (v: boolean) => {
-    localStorage.setItem('qb.addOfficial', v ? '1' : '0')
-    setOfficialState(v)
-  }
+  const [official, setOfficial] = useStoredFlag('qb.addOfficial', false)
 
   const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string }>()
+  const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string }>()
 
   const paper = sources.find((s) => s.id === paperId)
   const scheme = sources.find((s) => s.id === schemeId)
@@ -53,7 +49,7 @@ export function AddQuestions() {
   const upload = async (files: FileList | null) => {
     if (!files?.length) return
     setBusy(true)
-    setMsg(undefined)
+    setMessage(undefined)
     const errors: string[] = []
     const added = []
     for (const f of Array.from(files)) {
@@ -75,7 +71,7 @@ export function AddQuestions() {
       if (papers[0]) choosePaper(papers[0].id, papers[0].name)
       if (schemes[0]) setSchemeId(schemes[0].id)
     }
-    if (errors.length) setMsg({ kind: 'error', text: errors.join('\n') })
+    if (errors.length) setMessage({ kind: 'error', text: errors.join('\n') })
   }
 
   // Boxes to draw on the currently shown source.
@@ -86,8 +82,8 @@ export function AddQuestions() {
       const rs = mode === 'question' ? q.questionRegions : q.schemeRegions
       rs.filter((r) => r.sourceId === shownSource.id).forEach((r) => out.push({ ...r, tag: q.label, kind: 'saved' }))
     }
-    const mine = mode === 'question' ? qRegions : sRegions
-    const setMine = mode === 'question' ? setQRegions : setSRegions
+    const mine = mode === 'question' ? questionRegions : schemeRegions
+    const setMine = mode === 'question' ? setQuestionRegions : setSchemeRegions
     mine.forEach((r, i) => {
       if (r.sourceId !== shownSource.id) return
       out.push({
@@ -98,19 +94,19 @@ export function AddQuestions() {
       })
     })
     return out
-  }, [shownSource, questions, mode, qRegions, sRegions])
+  }, [shownSource, questions, mode, questionRegions, schemeRegions])
 
   const addRegion = (r: Region) => {
-    if (mode === 'question') setQRegions((l) => [...l, r])
-    else setSRegions((l) => [...l, r])
+    if (mode === 'question') setQuestionRegions((l) => [...l, r])
+    else setSchemeRegions((l) => [...l, r])
   }
 
   const label = [prefix.trim(), number.trim() && `Q${number.trim()}`].filter(Boolean).join(' ')
   const marksNum = Number(marks)
   const problems = [
-    !qRegions.length && 'draw at least one box around the question',
-    !sRegions.length && 'draw at least one box around the mark scheme',
-    official && !(Number.isInteger(marksNum) && marksNum >= 1 && marksNum <= 200) && 'enter the total marks',
+    !questionRegions.length && 'draw at least one box around the question',
+    !schemeRegions.length && 'draw at least one box around the mark scheme',
+    official && !isValidMarks(marksNum) && 'enter the total marks',
     !subjectId && 'choose a subject',
     !subcategoryIds.length && 'choose at least one subcategory',
   ].filter(Boolean) as string[]
@@ -118,10 +114,10 @@ export function AddQuestions() {
   const save = async () => {
     if (problems.length) return
     setBusy(true)
-    setMsg(undefined)
+    setMessage(undefined)
     try {
-      const questionImageIds = await cropRegions(qRegions)
-      const schemeImageIds = await cropRegions(sRegions)
+      const questionImageIds = await cropRegions(questionRegions)
+      const schemeImageIds = await cropRegions(schemeRegions)
       const q: Question = stamp({
         subjectId,
         subcategoryIds,
@@ -130,20 +126,20 @@ export function AddQuestions() {
         marks: official ? marksNum : 0,
         questionImageIds,
         schemeImageIds,
-        questionRegions: qRegions,
-        schemeRegions: sRegions,
+        questionRegions,
+        schemeRegions,
         official,
       })
       await db.questions.add(q)
-      setQRegions([])
-      setSRegions([])
+      setQuestionRegions([])
+      setSchemeRegions([])
       setMarks('')
       setMode('question')
       const n = Number(number)
       if (Number.isInteger(n)) setNumber(String(n + 1))
-      setMsg({ kind: 'ok', text: `Saved “${q.label}” (${official ? `${q.marks} mark${q.marks === 1 ? '' : 's'}` : 'Non official'}).` })
+      setMessage({ kind: 'ok', text: `Saved “${q.label}” (${official ? plural(q.marks, 'mark') : 'Non official'}).` })
     } catch (e) {
-      setMsg({ kind: 'error', text: `Could not save: ${(e as Error).message}` })
+      setMessage({ kind: 'error', text: `Could not save: ${(e as Error).message}` })
     } finally {
       setBusy(false)
     }
@@ -156,65 +152,28 @@ export function AddQuestions() {
     forgetSource(s.id)
     if (paperId === id) setPaperId('')
     if (schemeId === id) setSchemeId('')
-    setQRegions((l) => l.filter((r) => r.sourceId !== id))
-    setSRegions((l) => l.filter((r) => r.sourceId !== id))
+    setQuestionRegions((l) => l.filter((r) => r.sourceId !== id))
+    setSchemeRegions((l) => l.filter((r) => r.sourceId !== id))
   }
 
   return (
     <div className="add-layout">
       <section className="add-main">
-        <div className="card add-toolbar">
-          <div className="steps" role="tablist">
-            <button role="tab" aria-selected={mode === 'question'} className={mode === 'question' ? 'step active q' : 'step'} onClick={() => setMode('question')}>
-              1. Question <span className="count">{qRegions.length}</span>
-            </button>
-            <button role="tab" aria-selected={mode === 'scheme'} className={mode === 'scheme' ? 'step active s' : 'step'} onClick={() => setMode('scheme')}>
-              2. Mark scheme <span className="count">{sRegions.length}</span>
-            </button>
-          </div>
-          <div className="toolbar-row">
-            <label className="grow">
-              <span>{mode === 'question' ? 'Question paper' : 'Mark scheme file'}</span>
-              <select
-                value={mode === 'question' ? paperId : schemeId}
-                onChange={(e) =>
-                  mode === 'question'
-                    ? choosePaper(e.target.value, sources.find((x) => x.id === e.target.value)?.name)
-                    : setSchemeId(e.target.value)
-                }
-              >
-                <option value="">{sources.length ? 'Choose a file…' : 'Upload a file first'}</option>
-                {sources.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({s.kind === 'pdf' ? `${s.pageCount} page${s.pageCount === 1 ? '' : 's'}` : 'image'})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="btn primary upload-btn">
-              {busy ? 'Working…' : 'Upload PDFs / images'}
-              <input type="file" multiple accept="application/pdf,image/*" hidden disabled={busy} onChange={(e) => {
-                upload(e.target.files)
-                e.target.value = ''
-              }} />
-            </label>
-            {shownSource && (
-              <button className="ghost" onClick={() => removeSource(shownSource.id)} title="Remove this file from the device">
-                Remove file
-              </button>
-            )}
-          </div>
-          <div className="toolbar-row hint">
-            <button className={drawOn ? 'toggle on' : 'toggle'} onClick={() => setDrawOn((d) => !d)}>
-              {drawOn ? '✏️ Drawing boxes' : '✋ Scrolling'}
-            </button>
-            <span className="muted">
-              {mode === 'question'
-                ? 'Drag a box around the whole question (all parts). Use several boxes if it runs over pages.'
-                : 'Now drag a box around the matching mark scheme answer.'}
-            </span>
-          </div>
-        </div>
+        <AddToolbar
+          mode={mode}
+          onMode={setMode}
+          questionBoxes={questionRegions.length}
+          schemeBoxes={schemeRegions.length}
+          sources={sources}
+          chosenFileId={mode === 'question' ? paperId : schemeId}
+          onChooseFile={(id) => (mode === 'question' ? choosePaper(id, sources.find((x) => x.id === id)?.name) : setSchemeId(id))}
+          busy={busy}
+          onUpload={upload}
+          canRemove={!!shownSource}
+          onRemoveFile={() => shownSource && removeSource(shownSource.id)}
+          drawOn={drawOn}
+          onToggleDraw={() => setDrawOn((on) => !on)}
+        />
 
         {shownSource ? (
           <SourceViewer
@@ -236,55 +195,29 @@ export function AddQuestions() {
         )}
       </section>
 
-      <aside className="card add-side">
-        <h2>Question details</h2>
-        <label>
-          <span>Paper name</span>
-          <input value={prefix} onChange={(e) => { setPrefix(e.target.value); setPrefixTyped(e.target.value !== '') }} placeholder="e.g. June 2023 Paper 1" />
-        </label>
-        <div className="row">
-          <label>
-            <span>Question no.</span>
-            <input value={number} onChange={(e) => setNumber(e.target.value)} inputMode="numeric" />
-          </label>
-          {official && (
-            <label>
-              <span>Total marks</span>
-              <input value={marks} onChange={(e) => setMarks(e.target.value.replace(/\D/g, ''))} inputMode="numeric" placeholder="e.g. 6" />
-            </label>
-          )}
-        </div>
-        {official && marksNum > 0 && <p className="muted small">Time allowed: {formatSecs(marksNum * 45)}</p>}
-        <ExamToggle value={official} onChange={setOfficial} />
-        {!official && <p className="muted small">Non official questions have no marks or timer: in Practice you just mark them correct or incorrect.</p>}
-        <MultiCategoryPicker
-          subjectId={subjectId}
-          subcategoryIds={subcategoryIds}
-          onChange={(s, c) => {
-            setSubjectId(s)
-            setSubcategoryIds(c)
-          }}
-        />
-        <p className="muted small">Saving as: <strong>{label || 'Untitled question'}</strong> ({official ? 'Exam' : 'Non official'})</p>
-        {problems.length > 0 && <p className="muted small">To save: {problems.join(', ')}.</p>}
-        <button className="primary block" disabled={busy || problems.length > 0} onClick={save}>
-          {busy ? 'Saving…' : 'Save question'}
-        </button>
-        {(qRegions.length > 0 || sRegions.length > 0) && (
-          <button className="ghost block" onClick={() => { setQRegions([]); setSRegions([]); setMode('question') }}>
-            Clear boxes
-          </button>
-        )}
-        {msg && <p className={msg.kind === 'ok' ? 'success' : 'error'}>{msg.text}</p>}
-      </aside>
+      <DetailsPanel
+        prefix={prefix}
+        onPrefix={(text) => { setPrefix(text); setPrefixTyped(text !== '') }}
+        number={number}
+        onNumber={setNumber}
+        marks={marks}
+        onMarks={setMarks}
+        official={official}
+        onOfficial={setOfficial}
+        subjectId={subjectId}
+        subcategoryIds={subcategoryIds}
+        onTopics={(subject, subcats) => {
+          setSubjectId(subject)
+          setSubcategoryIds(subcats)
+        }}
+        label={label}
+        problems={problems}
+        busy={busy}
+        onSave={save}
+        hasBoxes={questionRegions.length > 0 || schemeRegions.length > 0}
+        onClearBoxes={() => { setQuestionRegions([]); setSchemeRegions([]); setMode('question') }}
+        message={message}
+      />
     </div>
   )
-}
-
-export function formatSecs(total: number) {
-  const s = Math.round(Math.abs(total))
-  const m = Math.floor(s / 60)
-  const r = s % 60
-  if (!m) return `${r}s`
-  return r ? `${m} min ${r}s` : `${m} min`
 }

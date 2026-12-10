@@ -15,6 +15,3 @@ export function ExamToggle({ value, onChange, label = 'Type' }: { value: boolean
 export function ExamBadge({ official }: { official: boolean }) {
   return <span className={`exam-badge ${official ? 'exam' : 'non'}`}>{official ? 'Exam' : 'Non official'}</span>
 }
-
-export type KindFilter = 'all' | 'exam' | 'non'
-export const KIND_LABELS: Record<KindFilter, string> = { all: 'All questions', exam: 'Exam only', non: 'Non official only' }

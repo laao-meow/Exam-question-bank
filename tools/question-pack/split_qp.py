@@ -1,4 +1,4 @@
-import pymupdf, re, json, sys, glob, os
+import pymupdf, re, sys, os
 sys.path.insert(0, os.path.dirname(__file__))
 from pdfx import segments
 

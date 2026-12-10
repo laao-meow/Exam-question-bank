@@ -1,3 +1,4 @@
+import { plural } from '../lib/format'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { db, live, requestPersistentStorage } from '../db'
@@ -47,7 +48,7 @@ export function ImportPack({ onClose }: { onClose: () => void }) {
       )
       const name = subjects.find((s) => s.id === r.subjectId)?.name ?? pack.index.subject
       setResult(
-        `Added ${r.added} question${r.added === 1 ? '' : 's'} to ${name}` +
+        `Added ${plural(r.added, 'question')} to ${name}` +
           (r.skipped ? ` (${r.skipped} were already there, so they were skipped).` : '.'),
       )
     } catch (e) {
@@ -97,7 +98,7 @@ export function ImportPack({ onClose }: { onClose: () => void }) {
                 </div>
               )}
               <button className="primary" disabled={busy || toAdd === 0} onClick={run}>
-                {busy ? 'Importing…' : toAdd === 0 ? 'Everything is already imported' : `Import ${toAdd} question${toAdd === 1 ? '' : 's'}`}
+                {busy ? 'Importing…' : toAdd === 0 ? 'Everything is already imported' : `Import ${plural(toAdd, 'question')}`}
               </button>
             </>
           )}

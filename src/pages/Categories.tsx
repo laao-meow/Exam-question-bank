@@ -1,3 +1,4 @@
+import { plural } from '../lib/format'
 import { bySpecOrder } from '../lib/specPresets'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
@@ -12,12 +13,13 @@ export function Categories() {
   const subjects = useLiveQuery(async () => live(await db.subjects.toArray()).sort(byName), [])
   const subcats = useLiveQuery(async () => live(await db.subcategories.toArray()).sort(bySpecOrder), []) ?? []
   const counts = useLiveQuery(async () => {
-    const m = new Map<string, number>()
+    // Question count per subject and per topic id.
+    const countById = new Map<string, number>()
     for (const q of live(await db.questions.toArray())) {
-      m.set(q.subjectId, (m.get(q.subjectId) ?? 0) + 1)
-      for (const c of q.subcategoryIds) m.set(c, (m.get(c) ?? 0) + 1)
+      countById.set(q.subjectId, (countById.get(q.subjectId) ?? 0) + 1)
+      for (const topicId of q.subcategoryIds) countById.set(topicId, (countById.get(topicId) ?? 0) + 1)
     }
-    return m
+    return countById
   }, []) ?? new Map<string, number>()
 
   const newSubject = async () => {
@@ -30,7 +32,7 @@ export function Categories() {
   }
   const removeSubject = async (s: Subject) => {
     const n = await countQuestions({ subjectId: s.id })
-    if (n) return alert(`“${s.name}” still has ${n} question${n === 1 ? '' : 's'}. Move or delete them in the Library first.`)
+    if (n) return alert(`“${s.name}” still has ${plural(n, 'question')}. Move or delete them in the Library first.`)
     if (!confirm(`Delete the subject “${s.name}” and its subcategories?`)) return
     await updateRecord('subjects', s.id, { deleted: 1 })
     for (const c of subcats.filter((c) => c.subjectId === s.id)) await updateRecord('subcategories', c.id, { deleted: 1 })
@@ -40,7 +42,7 @@ export function Categories() {
     const onlyTag = tagged.filter((q) => q.subcategoryIds.length === 1).length
     if (onlyTag)
       return alert(`${onlyTag} question${onlyTag === 1 ? ' has' : 's have'} “${name}” as their only subcategory. Re-tag or delete them in the Library first.`)
-    const extra = tagged.length ? ` It will be removed from ${tagged.length} question${tagged.length === 1 ? '' : 's'} that also have other subcategories.` : ''
+    const extra = tagged.length ? ` It will be removed from ${plural(tagged.length, 'question')} that also have other subcategories.` : ''
     if (!confirm(`Delete the subcategory “${name}”?${extra}`)) return
     for (const q of tagged) await updateRecord('questions', q.id, { subcategoryIds: q.subcategoryIds.filter((x) => x !== id) })
     await updateRecord('subcategories', id, { deleted: 1 })
