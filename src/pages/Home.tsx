@@ -3,17 +3,23 @@ import { useEffect, useState } from 'react'
 import { StreakCalendar } from '../components/StreakCalendar'
 import { db, live } from '../db'
 import { go } from '../lib/router'
-import { aggregate, formatDuration, periodStart } from '../lib/stats'
+import { aggregate, countAttempts, formatDuration, periodStart } from '../lib/stats'
 
 export function Home() {
-  const data = useLiveQuery(async () => ({
-    questions: live(await db.questions.toArray()).length,
-    subjects: live(await db.subjects.toArray()).length,
-    attempts: live(await db.attempts.toArray()),
-  }), [])
+  const data = useLiveQuery(async () => {
+    const questions = await db.questions.toArray()
+    return {
+      questions: live(questions).length,
+      subjects: live(await db.subjects.toArray()).length,
+      attempts: countAttempts(live(await db.attempts.toArray()), questions),
+    }
+  }, [])
   const narrow = useNarrow()
 
-  const week = data ? aggregate(data.attempts.filter((a) => a.at >= periodStart('7d'))).total : undefined
+  const weekAttempts = data?.attempts.filter((a) => a.at >= periodStart('7d')) ?? []
+  const week = data ? aggregate(weekAttempts).total : undefined
+  // The % tile uses Exam questions only, like the Stats page by default.
+  const weekExam = aggregate(weekAttempts, false).total
 
   return (
     <div className="stack">
@@ -26,7 +32,7 @@ export function Home() {
       {week && (
         <div className="tiles">
           <div className="card tile"><strong>{week.questions}</strong><span>questions this week</span></div>
-          <div className="card tile"><strong>{week.attempted ? Math.round((week.scored / week.attempted) * 100) : 0}%</strong><span>marks scored this week</span></div>
+          <div className="card tile"><strong>{weekExam.attempted ? Math.round((weekExam.scored / weekExam.attempted) * 100) : 0}%</strong><span>marks scored this week (Exam)</span></div>
           <div className="card tile"><strong>{formatDuration(week.seconds)}</strong><span>time this week</span></div>
           <div className="card tile"><strong>{data?.questions}</strong><span>questions in your bank ({data?.subjects} subjects)</span></div>
         </div>

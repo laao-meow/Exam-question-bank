@@ -355,3 +355,8 @@ textarea { font: inherit; font-size: 0.95rem; border: 1px solid var(--line); bor
 .switch-row input:checked + .switch { background: var(--accent); }
 .switch-row input:checked + .switch::after { transform: translateX(18px); }
 .switch-row input:focus-visible + .switch { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Non official questions: no countdown, just Correct / Incorrect. */
+.untimed { min-width: 1px; font-weight: 600; color: var(--muted, #6b7280); }
+.correct-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.correct-buttons button { padding: 14px 8px; font-size: 1.05rem; }

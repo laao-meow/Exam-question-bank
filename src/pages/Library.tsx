@@ -51,18 +51,23 @@ export function Library() {
     setSelected(new Set())
   }
   const markSelected = async (official: boolean) => {
+    // Non official questions added without marks can't become Exam questions until they have some.
+    const noMarks = official ? (questions ?? []).filter((q) => selected.has(q.id) && !(q.marks >= 1)) : []
     setBulkBusy(true)
     try {
       await db.transaction('rw', db.questions, async () => {
-        for (const id of selected) await updateRecord('questions', id, { official })
+        for (const id of selected) if (!noMarks.some((q) => q.id === id)) await updateRecord('questions', id, { official })
       })
       stopSelecting()
+      if (noMarks.length) {
+        alert(`${noMarks.length} question${noMarks.length === 1 ? ' has' : 's have'} no marks yet, so ${noMarks.length === 1 ? 'it was' : 'they were'} left as Non official. Open ${noMarks.length === 1 ? 'it' : 'each one'}, tap Edit, choose Exam and enter the total marks.`)
+      }
     } finally {
       setBulkBusy(false)
     }
   }
   const allShownSelected = shown.length > 0 && shown.every((q) => selected.has(q.id))
-  const totalMarks = shown.reduce((n, q) => n + q.marks, 0)
+  const totalMarks = shown.reduce((n, q) => n + (isExam(q) ? q.marks : 0), 0)
 
   return (
     <div className="stack">
@@ -119,7 +124,7 @@ export function Library() {
               <span className="chip" style={{ '--c': colorOf(q.subjectId) } as React.CSSProperties}>
                 {nameOf(subjects, q.subjectId)} › {q.subcategoryIds.map((id) => nameOf(subcats, id)).join(', ')}
               </span>
-              <span className="muted small">{q.marks} mark{q.marks === 1 ? '' : 's'} · {formatSecs(q.marks * 45)}</span>
+              <span className="muted small">{markLine(q)}</span>
             </div>
           </button>
           {selecting && <span className={`q-check ${selected.has(q.id) ? 'on' : ''}`}>{selected.has(q.id) ? '✓' : ''}</span>}
@@ -141,17 +146,19 @@ function QuestionDetail({ question, onClose }: { question: Question; onClose: ()
   const [showScheme, setShowScheme] = useState(false)
   const [editing, setEditing] = useState(false)
   const [label, setLabel] = useState(q.label)
-  const [marks, setMarks] = useState(String(q.marks))
+  const [marks, setMarks] = useState(q.marks >= 1 ? String(q.marks) : '')
   const [subjectId, setSubjectId] = useState(q.subjectId)
   const [subcategoryIds, setSubcategoryIds] = useState(q.subcategoryIds)
   const [official, setOfficial] = useState(isExam(q))
 
   const marksNum = Number(marks)
-  const valid = label.trim() && Number.isInteger(marksNum) && marksNum >= 1 && subjectId && subcategoryIds.length > 0
+  const marksOk = !official || (Number.isInteger(marksNum) && marksNum >= 1)
+  const valid = label.trim() && marksOk && subjectId && subcategoryIds.length > 0
 
   const save = async () => {
     if (!valid) return
-    await updateRecord('questions', q.id, { label: label.trim(), marks: marksNum, subjectId, subcategoryIds, official })
+    // Non official questions keep any marks they had, in case they're switched back to Exam later.
+    await updateRecord('questions', q.id, { label: label.trim(), marks: official ? marksNum : q.marks, subjectId, subcategoryIds, official })
     setEditing(false)
   }
   const remove = async () => {
@@ -165,8 +172,11 @@ function QuestionDetail({ question, onClose }: { question: Question; onClose: ()
       {editing ? (
         <div className="stack">
           <label><span>Name</span><input value={label} onChange={(e) => setLabel(e.target.value)} /></label>
-          <label><span>Total marks</span><input value={marks} inputMode="numeric" onChange={(e) => setMarks(e.target.value.replace(/\D/g, ''))} /></label>
           <ExamToggle value={official} onChange={setOfficial} />
+          {official ? (
+            <label><span>Total marks</span><input value={marks} inputMode="numeric" placeholder="e.g. 6" onChange={(e) => setMarks(e.target.value.replace(/\D/g, ''))} /></label>
+          ) : <p className="muted small">Non official questions have no marks or timer: you just mark them correct or incorrect.</p>}
+          {!marksOk && <p className="muted small">Enter the total marks to save this as an Exam question.</p>}
           <MultiCategoryPicker subjectId={subjectId} subcategoryIds={subcategoryIds} onChange={(s, c) => { setSubjectId(s); setSubcategoryIds(c) }} />
           <div className="row-buttons">
             <button className="primary" disabled={!valid} onClick={save}>Save changes</button>
@@ -176,7 +186,7 @@ function QuestionDetail({ question, onClose }: { question: Question; onClose: ()
       ) : (
         <div className="row-buttons">
           <ExamBadge official={isExam(q)} />
-          <span className="muted">{q.marks} mark{q.marks === 1 ? '' : 's'} · {formatSecs(q.marks * 45)}</span>
+          <span className="muted">{markLine(q)}</span>
           <span className="spacer" />
           <button className="ghost" onClick={() => { setOfficial(isExam(q)); setEditing(true) }}>Edit</button>
           <button className="ghost danger" onClick={remove}>Delete</button>
@@ -193,4 +203,10 @@ function QuestionDetail({ question, onClose }: { question: Question; onClose: ()
       )}
     </Modal>
   )
+}
+
+/** "6 marks · 4:30" for Exam questions; non official ones are only marked correct or incorrect. */
+function markLine(q: Question) {
+  if (!isExam(q)) return 'Correct / incorrect · no timer'
+  return `${q.marks} mark${q.marks === 1 ? '' : 's'} · ${formatSecs(q.marks * 45)}`
 }

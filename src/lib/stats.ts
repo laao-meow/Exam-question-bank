@@ -1,6 +1,25 @@
-import type { Attempt } from '../db'
+import { isExam, type Attempt, type Question } from '../db'
 
 const DAY = 86_400_000
+
+/** An attempt with its Exam / Non official type settled. */
+export type CountedAttempt = Attempt & { official: boolean }
+
+/**
+ * Non official questions are only marked correct or incorrect and have no timer. Each one counts as
+ * 1 mark (correct = 1/1, incorrect = 0/1) with no time allowed. The question's current type wins, so
+ * older attempts (made with marks and a timer) are counted the same way: full marks = correct.
+ */
+export function countAttempts(attempts: Attempt[], questions: Pick<Question, 'id' | 'official' | 'sourceKey'>[]): CountedAttempt[] {
+  const byId = new Map(questions.map((q) => [q.id, q]))
+  return attempts.map((a) => {
+    const q = byId.get(a.questionId)
+    const official = q ? isExam(q) : a.official ?? true
+    if (official) return { ...a, official }
+    const correct = a.marksAvailable > 0 && a.marksScored >= a.marksAvailable
+    return { ...a, official, marksAvailable: 1, marksScored: correct ? 1 : 0, secondsAllowed: 0 }
+  })
+}
 
 /** Local calendar day, e.g. "2026-12-10". Days end at local midnight. */
 export function dayKey(t: number | Date) {
@@ -111,6 +130,9 @@ export const periodStart = (p: Period, now = Date.now()) =>
   p === '7d' ? now - 7 * DAY : p === '30d' ? now - 30 * DAY : 0
 
 export interface Agg {
+  /** Exam questions only, for time per mark (the 45 s target only applies to them). */
+  examAttempted: number
+  examSeconds: number
   attempted: number
   scored: number
   seconds: number
@@ -120,16 +142,25 @@ export interface Agg {
   lostShare: number
 }
 
-const empty = (): Agg => ({ attempted: 0, scored: 0, seconds: 0, questions: 0, attemptedShare: 0, lostShare: 0 })
+const empty = (): Agg => ({ examAttempted: 0, examSeconds: 0, attempted: 0, scored: 0, seconds: 0, questions: 0, attemptedShare: 0, lostShare: 0 })
 
-export function aggregate(attempts: Attempt[]) {
+/**
+ * Totals per subject and subcategory. Time always includes every question; with `includeNon` off,
+ * non official questions add only their time (not marks or question counts).
+ */
+export function aggregate(attempts: CountedAttempt[], includeNon = true) {
   const total = empty()
   const bySubject = new Map<string, Agg>()
   const bySub = new Map<string, Agg>()
-  const add = (a: Agg, x: Attempt, share: number) => {
+  const add = (a: Agg, x: CountedAttempt, share: number) => {
+    if (x.official) {
+      a.examAttempted += x.marksAvailable
+      a.examSeconds += x.secondsTaken
+    }
+    a.seconds += x.secondsTaken
+    if (!x.official && !includeNon) return
     a.attempted += x.marksAvailable
     a.scored += x.marksScored
-    a.seconds += x.secondsTaken
     a.questions += 1
     a.attemptedShare += x.marksAvailable * share
     a.lostShare += (x.marksAvailable - x.marksScored) * share

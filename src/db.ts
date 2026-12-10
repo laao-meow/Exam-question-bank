@@ -63,6 +63,8 @@ export interface Attempt extends Base {
   secondsAllowed: number
   /** When the attempt finished (ms since epoch). */
   at: number
+  /** false = a non official question, marked only correct (1/1) or incorrect (0/1), with no timer. */
+  official?: boolean
 }
 
 /** An uploaded PDF or image that questions are cropped from. Kept on this device only. */

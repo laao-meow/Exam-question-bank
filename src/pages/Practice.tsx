@@ -6,6 +6,7 @@ import { MultiCategoryPicker } from '../components/MultiCategoryPicker'
 import { ImageStack } from '../components/StoredImage'
 import { db, getSettings, isExam, live, stamp, updateRecord, type Attempt, type Question, type Subcategory } from '../db'
 import { go } from '../lib/router'
+import { countAttempts } from '../lib/stats'
 import { allowedSeconds, chooseNext, subcategoryPool } from '../lib/weighting'
 import { formatSecs } from './AddQuestions'
 
@@ -14,6 +15,9 @@ interface SessionTotals {
   scored: number
   available: number
   seconds: number
+  /** Non official questions: how many done and how many correct (missing in older saved sessions). */
+  nonCount?: number
+  correct?: number
 }
 
 /** Everything about the session in progress; saved so a reload or app switch doesn't lose it. */
@@ -72,10 +76,12 @@ export function Practice() {
 async function loadPool(subjectId: string, picked: string[], kind: KindFilter = 'all') {
   const subcats = live(await db.subcategories.where('subjectId').equals(subjectId).toArray()).sort(bySpecOrder)
   const ids = picked.length ? picked : subcats.map((s) => s.id)
-  const questions = live(await db.questions.where('subjectId').equals(subjectId).toArray()).filter((q) =>
+  const all = live(await db.questions.where('subjectId').equals(subjectId).toArray())
+  const questions = all.filter((q) =>
     q.subcategoryIds.some((c) => ids.includes(c)) && (kind === 'all' || isExam(q) === (kind === 'exam')),
   )
-  const attempts = live(await db.attempts.where('subjectId').equals(subjectId).toArray())
+  // Non official attempts count as correct (1/1) or incorrect (0/1) with no time limit.
+  const attempts = countAttempts(live(await db.attempts.where('subjectId').equals(subjectId).toArray()), all)
   return { subcats, ids, questions, attempts, settings: await getSettings() }
 }
 
@@ -199,9 +205,17 @@ function Session({ active, setActive, onEnd }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [question])
 
+  // Switching the question between Exam and Non official changes how it's marked: start the marking over.
+  const kindNow = question ? `${isExam(question)}:${question.marks}` : ''
+  useEffect(() => setScore(undefined), [kindNow])
+
   if (!question) return <p className="muted pad">Loading…</p>
 
-  const allowed = allowedSeconds(question.marks)
+  const exam = isExam(question)
+  // Non official questions (and Exam ones still waiting for their marks) have no countdown;
+  // the time is still recorded for the Stats total.
+  const timed = exam && question.marks >= 1
+  const allowed = timed ? allowedSeconds(question.marks) : 0
   const elapsed = elapsedOf(active) / 1000
   const remaining = allowed - elapsed
   const paused = active.phase === 'question' && !active.runningSince
@@ -218,25 +232,24 @@ function Session({ active, setActive, onEnd }: {
     setBusy(true)
     try {
       let totals = active.totals
-      if (record && question && score !== undefined) {
+      if (record && question && score !== undefined && (!exam || timed)) {
         const secondsTaken = Math.round(active.elapsedMs / 1000)
+        const marksAvailable = exam ? question.marks : 1
         const attempt: Attempt = stamp({
           questionId: question.id,
           subjectId: question.subjectId,
           subcategoryIds: question.subcategoryIds,
-          marksAvailable: question.marks,
+          marksAvailable,
           marksScored: score,
           secondsTaken,
           secondsAllowed: allowed,
           at: Date.now(),
+          official: exam,
         })
         await db.attempts.add(attempt)
-        totals = {
-          count: totals.count + 1,
-          scored: totals.scored + score,
-          available: totals.available + question.marks,
-          seconds: totals.seconds + secondsTaken,
-        }
+        totals = exam
+          ? { ...totals, count: totals.count + 1, scored: totals.scored + score, available: totals.available + marksAvailable, seconds: totals.seconds + secondsTaken }
+          : { ...totals, count: totals.count + 1, nonCount: (totals.nonCount ?? 0) + 1, correct: (totals.correct ?? 0) + score, seconds: totals.seconds + secondsTaken }
       }
       const q = await pickNext(active.subjectId, active.picked, active.recent, active.kind)
       if (!q) return onEnd(totals)
@@ -257,8 +270,8 @@ function Session({ active, setActive, onEnd }: {
   }
 
   const tags = question.subcategoryIds.map((id) => subcats.find((s) => s.id === id)?.name).filter(Boolean).join(', ')
-  const over = remaining < 0
-  const progress = Math.min(1, elapsed / allowed)
+  const over = timed && remaining < 0
+  const progress = timed ? Math.min(1, elapsed / allowed) : 0
 
   return (
     <div className="stack session">
@@ -267,13 +280,16 @@ function Session({ active, setActive, onEnd }: {
           <strong>{question.label}</strong>
           <span className="muted small">
             {/* Topics stay hidden until the answer is shown, so they don't give away what the question is about. */}
-            {active.phase === 'marking' && tags ? `${tags} · ` : ''}{question.marks} mark{question.marks === 1 ? '' : 's'}
+            {active.phase === 'marking' && tags ? `${tags} · ` : ''}
+            {timed ? `${question.marks} mark${question.marks === 1 ? '' : 's'}` : exam ? 'Exam' : 'Non official · no timer'}
           </span>
         </div>
-        <div className={`timer ${over ? 'over' : ''} ${paused ? 'paused' : ''}`} aria-live="off">
-          {over ? `+${clock(-remaining)}` : clock(Math.ceil(remaining))}
-          <span className="timer-sub">{over ? 'over time' : `of ${clock(allowed)}`}</span>
-        </div>
+        {timed ? (
+          <div className={`timer ${over ? 'over' : ''} ${paused ? 'paused' : ''}`} aria-live="off">
+            {over ? `+${clock(-remaining)}` : clock(Math.ceil(remaining))}
+            <span className="timer-sub">{over ? 'over time' : `of ${clock(allowed)}`}</span>
+          </div>
+        ) : <span className={`untimed ${paused ? 'paused' : ''}`}>{paused ? 'Paused' : ''}</span>}
         <div className="session-actions">
           {active.phase === 'question' && (
             paused
@@ -282,7 +298,7 @@ function Session({ active, setActive, onEnd }: {
           )}
           <button className="ghost" onClick={() => onEnd(active.totals)}>End</button>
         </div>
-        <div className={`timer-bar ${over ? 'over' : ''}`}><span style={{ width: `${progress * 100}%` }} /></div>
+        {timed && <div className={`timer-bar ${over ? 'over' : ''}`}><span style={{ width: `${progress * 100}%` }} /></div>}
       </div>
 
       <div className={`card question-body ${paused ? 'blurred' : ''}`}>
@@ -304,15 +320,29 @@ function Session({ active, setActive, onEnd }: {
           </div>
           <TopicEditor question={question} subcats={subcats} />
           <div className="card stack tight sticky-actions">
-            <div className="row-buttons">
-              <h2>How many marks did you get?</h2>
-              <span className="spacer" />
-              <span className="muted small">
-                Time: {formatSecs(active.elapsedMs / 1000)}
-                {active.elapsedMs / 1000 > allowed && ` (${formatSecs(active.elapsedMs / 1000 - allowed)} over)`}
-              </span>
-            </div>
-            <MarkInput max={question.marks} value={score} onChange={setScore} />
+            {!exam ? (
+              <>
+                <h2>Did you get it right?</h2>
+                <div className="mark-buttons correct-buttons">
+                  <button className={score === 1 ? 'on' : ''} aria-pressed={score === 1} onClick={() => setScore(1)}>✓ Correct</button>
+                  <button className={score === 0 ? 'on' : ''} aria-pressed={score === 0} onClick={() => setScore(0)}>✗ Incorrect</button>
+                </div>
+              </>
+            ) : !timed ? (
+              <MarksNeeded question={question} />
+            ) : (
+              <>
+                <div className="row-buttons">
+                  <h2>How many marks did you get?</h2>
+                  <span className="spacer" />
+                  <span className="muted small">
+                    Time: {formatSecs(active.elapsedMs / 1000)}
+                    {active.elapsedMs / 1000 > allowed && ` (${formatSecs(active.elapsedMs / 1000 - allowed)} over)`}
+                  </span>
+                </div>
+                <MarkInput max={question.marks} value={score} onChange={setScore} />
+              </>
+            )}
             <button className="primary block big" disabled={score === undefined || busy} onClick={() => next(true)}>
               Save & next question
             </button>
@@ -321,8 +351,26 @@ function Session({ active, setActive, onEnd }: {
       )}
       <p className="muted small center">
         This session: {active.totals.count} done · {active.totals.scored}/{active.totals.available} marks
+        {!!active.totals.nonCount && ` · ${active.totals.correct ?? 0}/${active.totals.nonCount} non official correct`}
       </p>
     </div>
+  )
+}
+
+/** An Exam question with no marks yet (it was added as Non official): ask for them before it can be marked. */
+function MarksNeeded({ question }: { question: Question }) {
+  const [marks, setMarks] = useState('')
+  const n = Number(marks)
+  const ok = Number.isInteger(n) && n >= 1 && n <= 200
+  return (
+    <>
+      <h2>This question has no marks yet</h2>
+      <p className="muted small">Enter its total marks to save it as an Exam question, or switch it back to Non official above.</p>
+      <div className="row-buttons">
+        <input aria-label="Total marks" value={marks} inputMode="numeric" placeholder="e.g. 6" onChange={(e) => setMarks(e.target.value.replace(/\D/g, ''))} />
+        <button disabled={!ok} onClick={() => updateRecord('questions', question.id, { marks: n })}>Save marks</button>
+      </div>
+    </>
   )
 }
 
@@ -397,6 +445,7 @@ function Summary({ totals, onDone }: { totals: SessionTotals; onDone: () => void
       <div className="card summary-grid">
         <div><strong>{totals.count}</strong><span>questions</span></div>
         <div><strong>{totals.scored}/{totals.available}</strong><span>marks ({pct}%)</span></div>
+        {!!totals.nonCount && <div><strong>{totals.correct ?? 0}/{totals.nonCount}</strong><span>non official correct</span></div>}
         <div><strong>{formatSecs(totals.seconds)}</strong><span>time</span></div>
       </div>
       <div className="row-buttons">

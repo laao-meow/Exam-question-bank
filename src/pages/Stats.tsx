@@ -5,7 +5,7 @@ import { byName } from '../components/CategoryPicker'
 import { Modal } from '../components/Modal'
 import { Legend, Pie, SERIES, TRACK, foldSlices, type Slice } from '../components/Pie'
 import { db, live, type Subcategory, type Subject } from '../db'
-import { aggregate, formatDuration, periodStart, type Agg, type Period } from '../lib/stats'
+import { aggregate, countAttempts, formatDuration, periodStart, type Agg, type Period } from '../lib/stats'
 
 type View = 'table' | 'pie'
 type PieMode = 'scored' | 'practice' | 'lost'
@@ -23,7 +23,7 @@ const PIE_MODES: { id: PieMode; label: string; hint: string }[] = [
 const TARGET_PER_MARK = 45
 
 const pct = (a: Agg) => (a.attempted ? Math.round((a.scored / a.attempted) * 100) : 0)
-const perMark = (a: Agg) => (a.attempted ? a.seconds / a.attempted : 0)
+const perMark = (a: Agg) => (a.examAttempted ? a.examSeconds / a.examAttempted : 0)
 
 export function Stats() {
   const [period, setPeriod] = useState<Period>('7d')
@@ -31,19 +31,27 @@ export function Stats() {
   const [mode, setMode] = useState<PieMode>('scored')
   const [openSubject, setOpenSubject] = useState<string>()
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  // Off by default: non official questions only add their time. Remembered between visits.
+  const [includeNon, setIncludeNonState] = useState(() => localStorage.getItem('qb.statsIncludeNonOfficial') === '1')
+  const setIncludeNon = (v: boolean) => {
+    localStorage.setItem('qb.statsIncludeNonOfficial', v ? '1' : '0')
+    setIncludeNonState(v)
+  }
 
   const data = useLiveQuery(async () => {
     const from = periodStart(period)
-    const attempts = live(await db.attempts.where('at').aboveOrEqual(from).toArray())
+    const attempts = countAttempts(live(await db.attempts.where('at').aboveOrEqual(from).toArray()), await db.questions.toArray())
     const subjects = live(await db.subjects.toArray()).sort(byName)
     const subcats = live(await db.subcategories.toArray()).sort(bySpecOrder)
-    return { ...aggregate(attempts), subjects, subcats }
-  }, [period])
+    return { ...aggregate(attempts, includeNon), subjects, subcats }
+  }, [period, includeNon])
 
   if (!data) return null
   const { total, bySubject, bySub, subjects, subcats } = data
-  const active = subjects.filter((s) => bySubject.has(s.id))
-  const subsOf = (s: Subject) => subcats.filter((c) => c.subjectId === s.id && bySub.has(c.id))
+  // Rows/pies only for what's counted (non official questions may have added time alone).
+  const counted = (a?: Agg) => !!a && a.questions > 0
+  const active = subjects.filter((s) => counted(bySubject.get(s.id)))
+  const subsOf = (s: Subject) => subcats.filter((c) => c.subjectId === s.id && counted(bySub.get(c.id)))
 
   const toggle = (id: string) => setExpanded((e) => {
     const n = new Set(e)
@@ -60,11 +68,22 @@ export function Stats() {
         <Segmented options={PERIODS} value={period} onChange={setPeriod} label="Time period" />
       </div>
 
+      <label className="switch-row">
+        <input type="checkbox" role="switch" checked={includeNon} onChange={(e) => setIncludeNon(e.target.checked)} />
+        <span className="switch" aria-hidden="true" />
+        <span>Include non official questions</span>
+      </label>
+      <p className="muted small">
+        {includeNon
+          ? 'Non official questions count as 1 mark each: correct = 1/1, incorrect = 0/1.'
+          : 'Marks and charts show Exam questions only. Time spent still includes non official questions.'}
+      </p>
+
       <div className="tiles">
         <Tile value={formatDuration(total.seconds)} label="time spent" />
         <Tile value={String(total.questions)} label={`question${total.questions === 1 ? '' : 's'} done`} />
         <Tile value={`${total.scored}/${total.attempted}`} label={`marks scored (${pct(total)}%)`} />
-        <Tile value={total.attempted ? `${Math.round(perMark(total))}s` : '—'} label={`average per mark (target ${TARGET_PER_MARK}s)`} />
+        <Tile value={total.examAttempted ? `${Math.round(perMark(total))}s` : '—'} label={`average per mark (target ${TARGET_PER_MARK}s)`} />
       </div>
 
       {!active.length ? (
@@ -113,7 +132,7 @@ export function Stats() {
               </table>
               <p className="muted small table-note">
                 Tap a subject to see its subcategories. A question tagged with several subcategories counts fully in each of them.
-                Per mark is time taken ÷ marks attempted; the target is {TARGET_PER_MARK}s.
+                Per mark is time taken ÷ marks attempted on Exam questions; the target is {TARGET_PER_MARK}s.
               </p>
             </div>
           ) : (
@@ -198,7 +217,7 @@ function Breakdown({ mode, subject, subs, allSubs, bySub, agg }: {
             <div key={c.id} className="pie-cell">
               <Pie slices={scoredSlices(a)} size={130} label={`${c.name}: ${pct(a)}% scored`} center={`${pct(a)}%`} sub={`${a.scored}/${a.attempted}`} />
               <strong>{c.name}</strong>
-              <span className="muted small">{Math.round(perMark(a))}s per mark · {formatDuration(a.seconds)}</span>
+              <span className="muted small">{a.examAttempted ? `${Math.round(perMark(a))}s per mark · ` : ''}{formatDuration(a.seconds)}</span>
             </div>
           )
         })}
@@ -233,9 +252,11 @@ function StatCells({ a }: { a: Agg }) {
         <span className="meter" title={`${p}% scored`}><span style={{ width: `${p}%` }} /></span>
         <span className="meter-num">{p}%</span>
       </td>
-      <td className={`num ${pm > TARGET_PER_MARK ? 'slow' : ''}`} title={pm > TARGET_PER_MARK ? 'Slower than 45s per mark' : 'Within 45s per mark'}>
-        {Math.round(pm)}s{pm > TARGET_PER_MARK ? ' ▲' : ''}
-      </td>
+      {a.examAttempted ? (
+        <td className={`num ${pm > TARGET_PER_MARK ? 'slow' : ''}`} title={pm > TARGET_PER_MARK ? 'Slower than 45s per mark' : 'Within 45s per mark'}>
+          {Math.round(pm)}s{pm > TARGET_PER_MARK ? ' ▲' : ''}
+        </td>
+      ) : <td className="num muted" title="No Exam questions">—</td>}
       <td className="num">{formatDuration(a.seconds)}</td>
     </>
   )

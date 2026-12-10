@@ -110,7 +110,7 @@ export function AddQuestions() {
   const problems = [
     !qRegions.length && 'draw at least one box around the question',
     !sRegions.length && 'draw at least one box around the mark scheme',
-    !(Number.isInteger(marksNum) && marksNum >= 1 && marksNum <= 200) && 'enter the total marks',
+    official && !(Number.isInteger(marksNum) && marksNum >= 1 && marksNum <= 200) && 'enter the total marks',
     !subjectId && 'choose a subject',
     !subcategoryIds.length && 'choose at least one subcategory',
   ].filter(Boolean) as string[]
@@ -126,7 +126,8 @@ export function AddQuestions() {
         subjectId,
         subcategoryIds,
         label: label || 'Untitled question',
-        marks: marksNum,
+        // Non official questions have no marks (only correct / incorrect).
+        marks: official ? marksNum : 0,
         questionImageIds,
         schemeImageIds,
         questionRegions: qRegions,
@@ -140,7 +141,7 @@ export function AddQuestions() {
       setMode('question')
       const n = Number(number)
       if (Number.isInteger(n)) setNumber(String(n + 1))
-      setMsg({ kind: 'ok', text: `Saved “${q.label}” (${q.marks} mark${q.marks === 1 ? '' : 's'}).` })
+      setMsg({ kind: 'ok', text: `Saved “${q.label}” (${official ? `${q.marks} mark${q.marks === 1 ? '' : 's'}` : 'Non official'}).` })
     } catch (e) {
       setMsg({ kind: 'error', text: `Could not save: ${(e as Error).message}` })
     } finally {
@@ -246,13 +247,16 @@ export function AddQuestions() {
             <span>Question no.</span>
             <input value={number} onChange={(e) => setNumber(e.target.value)} inputMode="numeric" />
           </label>
-          <label>
-            <span>Total marks</span>
-            <input value={marks} onChange={(e) => setMarks(e.target.value.replace(/\D/g, ''))} inputMode="numeric" placeholder="e.g. 6" />
-          </label>
+          {official && (
+            <label>
+              <span>Total marks</span>
+              <input value={marks} onChange={(e) => setMarks(e.target.value.replace(/\D/g, ''))} inputMode="numeric" placeholder="e.g. 6" />
+            </label>
+          )}
         </div>
-        {marksNum > 0 && <p className="muted small">Time allowed: {formatSecs(marksNum * 45)}</p>}
+        {official && marksNum > 0 && <p className="muted small">Time allowed: {formatSecs(marksNum * 45)}</p>}
         <ExamToggle value={official} onChange={setOfficial} />
+        {!official && <p className="muted small">Non official questions have no marks or timer: in Practice you just mark them correct or incorrect.</p>}
         <MultiCategoryPicker
           subjectId={subjectId}
           subcategoryIds={subcategoryIds}
