@@ -13,11 +13,16 @@ export function Home() {
       <div className="card">
         <p>{stats ? `${stats.questions} questions across ${stats.subjects} subjects.` : '…'}</p>
         <div className="row-buttons">
-          <button className="primary" onClick={() => go('add')}>Add questions</button>
+          <button className="primary" onClick={() => go('practice')}>Practise</button>
+          <button onClick={() => go('add')}>Add questions</button>
           <button onClick={() => go('library')}>Browse library</button>
         </div>
       </div>
-      <p className="muted small">Practice sessions, your streak calendar and stats arrive in the next build steps.</p>
+      <div className="row-buttons">
+        <button className="ghost" onClick={() => go('categories')}>◫ Subjects & subcategories</button>
+        <button className="ghost" onClick={() => go('settings')}>⚙ Settings</button>
+      </div>
+      <p className="muted small">Your streak calendar and stats arrive in the next build step.</p>
     </div>
   )
 }

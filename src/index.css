@@ -45,7 +45,8 @@ p { margin: 0; }
     justify-content: space-around; border-bottom: 0; border-top: 1px solid var(--line);
     padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
   }
-  .nav a { flex-direction: column; gap: 2px; font-size: 0.72rem; padding: 6px 8px; }
+  .nav a { flex-direction: column; gap: 2px; font-size: 0.72rem; padding: 6px 8px; flex: 1; }
+  .nav a.wide-only { display: none; }
   .main { padding: 16px 12px 96px; }
 }
 
@@ -158,3 +159,59 @@ input:focus, select:focus { outline: 2px solid var(--accent-soft); border-color:
 .modal-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--line); }
 .modal-body { padding: 16px; overflow: auto; display: flex; flex-direction: column; gap: 14px; }
 @media (max-width: 700px) { .modal-backdrop { padding: 0; } .modal { height: 100%; border-radius: 0; } }
+
+/* ---------- Chips (multi-select) ---------- */
+.stack.tight { gap: 10px; }
+.label-like { display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem; color: var(--muted); font-weight: 500; }
+.label-like em { font-style: normal; color: var(--accent); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-toggle { padding: 6px 12px; border-radius: 999px; font-size: 0.88rem; }
+.chip-toggle.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.chip-toggle.add { border-style: dashed; color: var(--muted); }
+
+/* ---------- Practice ---------- */
+.narrow { max-width: 720px; margin: 0 auto; width: 100%; }
+.center { text-align: center; }
+button.big { padding: 12px 20px; font-size: 1.05rem; }
+.bar-row { display: grid; grid-template-columns: minmax(90px, 1fr) 2fr 44px; gap: 10px; align-items: center; font-size: 0.9rem; }
+.bar { height: 10px; background: #eef0f3; border-radius: 999px; overflow: hidden; }
+.bar > span { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+.bar-num { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.session { max-width: 900px; margin: 0 auto; }
+.session-bar {
+  position: sticky; top: 58px; z-index: 5;
+  display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 10px 14px 14px;
+}
+@media (max-width: 700px) {
+  .session-bar { top: 0; grid-template-columns: 1fr auto; }
+  .session-actions { grid-column: 1 / -1; justify-content: flex-end; }
+}
+.session-info { display: flex; flex-direction: column; min-width: 0; }
+.session-actions { display: flex; gap: 6px; }
+.timer { font-size: 1.9rem; font-weight: 700; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; }
+.timer-sub { font-size: 0.72rem; font-weight: 500; color: var(--muted); }
+.timer.over { color: var(--danger); }
+.timer.paused { opacity: 0.5; }
+.timer-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: #eef0f3; border-radius: 0 0 var(--radius) var(--radius); overflow: hidden; }
+.timer-bar > span { display: block; height: 100%; background: var(--accent); transition: width 0.25s linear; }
+.timer-bar.over > span { background: var(--danger); }
+.question-body { position: relative; }
+.question-body.blurred .image-stack { filter: blur(14px); }
+.paused-cover { position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding-top: 60px; }
+.sticky-actions { position: sticky; bottom: 0; z-index: 4; background: var(--bg); padding: 8px 0; }
+.card.sticky-actions { background: var(--card); padding: 14px; box-shadow: 0 -6px 16px rgba(0,0,0,0.05); }
+@media (max-width: 700px) { .sticky-actions { bottom: calc(62px + env(safe-area-inset-bottom)); } }
+.mark-buttons { display: grid; grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 6px; }
+.mark-buttons button { font-size: 1.1rem; padding: 10px 0; font-variant-numeric: tabular-nums; }
+.mark-buttons button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; gap: 8px; }
+.summary-grid div { display: flex; flex-direction: column; gap: 4px; }
+.summary-grid strong { font-size: 1.5rem; }
+.summary-grid span { color: var(--muted); font-size: 0.85rem; }
+
+/* ---------- Settings ---------- */
+.slider { gap: 6px; }
+.slider-head { display: flex; justify-content: space-between; color: var(--text); }
+.slider input { padding: 0; accent-color: var(--accent); }
+.examples ul { margin: 6px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }

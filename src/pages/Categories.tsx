@@ -9,7 +9,7 @@ export function Categories() {
     const m = new Map<string, number>()
     for (const q of live(await db.questions.toArray())) {
       m.set(q.subjectId, (m.get(q.subjectId) ?? 0) + 1)
-      m.set(q.subcategoryId, (m.get(q.subcategoryId) ?? 0) + 1)
+      for (const c of q.subcategoryIds) m.set(c, (m.get(c) ?? 0) + 1)
     }
     return m
   }, []) ?? new Map<string, number>()
@@ -30,9 +30,14 @@ export function Categories() {
     for (const c of subcats.filter((c) => c.subjectId === s.id)) await updateRecord('subcategories', c.id, { deleted: 1 })
   }
   const removeSubcat = async (id: string, name: string) => {
-    const n = await countQuestions({ subcategoryId: id })
-    if (n) return alert(`“${name}” still has ${n} question${n === 1 ? '' : 's'}. Move or delete them in the Library first.`)
-    if (confirm(`Delete the subcategory “${name}”?`)) await updateRecord('subcategories', id, { deleted: 1 })
+    const tagged = live(await db.questions.where('subcategoryIds').equals(id).toArray())
+    const onlyTag = tagged.filter((q) => q.subcategoryIds.length === 1).length
+    if (onlyTag)
+      return alert(`${onlyTag} question${onlyTag === 1 ? ' has' : 's have'} “${name}” as their only subcategory. Re-tag or delete them in the Library first.`)
+    const extra = tagged.length ? ` It will be removed from ${tagged.length} question${tagged.length === 1 ? '' : 's'} that also have other subcategories.` : ''
+    if (!confirm(`Delete the subcategory “${name}”?${extra}`)) return
+    for (const q of tagged) await updateRecord('questions', q.id, { subcategoryIds: q.subcategoryIds.filter((x) => x !== id) })
+    await updateRecord('subcategories', id, { deleted: 1 })
   }
 
   return (

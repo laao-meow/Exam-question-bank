@@ -1,0 +1,358 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useEffect, useState } from 'react'
+import { byName } from '../components/CategoryPicker'
+import { MultiCategoryPicker } from '../components/MultiCategoryPicker'
+import { ImageStack } from '../components/StoredImage'
+import { db, getSettings, live, stamp, type Attempt, type Question } from '../db'
+import { go } from '../lib/router'
+import { allowedSeconds, chooseNext, subcategoryPool } from '../lib/weighting'
+import { formatSecs } from './AddQuestions'
+
+interface SessionTotals {
+  count: number
+  scored: number
+  available: number
+  seconds: number
+}
+
+/** Everything about the session in progress; saved so a reload or app switch doesn't lose it. */
+interface Active {
+  subjectId: string
+  /** What the user picked; empty means every subcategory of the subject. */
+  picked: string[]
+  questionId: string
+  phase: 'question' | 'marking'
+  /** Timer time banked before the current run (ms). */
+  elapsedMs: number
+  /** When the timer last started, or null while paused/stopped. */
+  runningSince: number | null
+  recent: string[]
+  totals: SessionTotals
+}
+
+const KEY = 'qb.activeSession'
+const loadActive = (): Active | undefined => {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? 'null') ?? undefined
+  } catch {
+    return undefined
+  }
+}
+
+export function Practice() {
+  const [active, setActiveState] = useState<Active | undefined>(loadActive)
+  const [summary, setSummary] = useState<SessionTotals>()
+  const setActive = (a: Active | undefined) => {
+    if (a) localStorage.setItem(KEY, JSON.stringify(a))
+    else localStorage.removeItem(KEY)
+    setActiveState(a)
+  }
+
+  if (summary) return <Summary totals={summary} onDone={() => setSummary(undefined)} />
+  if (active) {
+    return (
+      <Session
+        active={active}
+        setActive={setActive}
+        onEnd={(t) => {
+          setActive(undefined)
+          setSummary(t)
+        }}
+      />
+    )
+  }
+  return <Setup onStart={setActive} />
+}
+
+/* ---------------- Setup ---------------- */
+
+async function loadPool(subjectId: string, picked: string[]) {
+  const subcats = live(await db.subcategories.where('subjectId').equals(subjectId).toArray()).sort(byName)
+  const ids = picked.length ? picked : subcats.map((s) => s.id)
+  const questions = live(await db.questions.where('subjectId').equals(subjectId).toArray()).filter((q) =>
+    q.subcategoryIds.some((c) => ids.includes(c)),
+  )
+  const attempts = live(await db.attempts.where('subjectId').equals(subjectId).toArray())
+  return { subcats, ids, questions, attempts, settings: await getSettings() }
+}
+
+async function pickNext(subjectId: string, picked: string[], recent: string[]): Promise<Question | undefined> {
+  const { ids, questions, attempts, settings } = await loadPool(subjectId, picked)
+  // Avoid repeating the last few, scaled to how many questions there are.
+  const avoid = recent.slice(-Math.min(5, Math.floor(questions.length / 2)))
+  return chooseNext({ questions, attempts, subcategoryIds: ids, weights: settings, avoid })
+}
+
+function Setup({ onStart }: { onStart: (a: Active) => void }) {
+  const [subjectId, setSubjectId] = useState(() => localStorage.getItem('qb.lastSubject') ?? '')
+  const [picked, setPicked] = useState<string[]>([])
+  const [error, setError] = useState<string>()
+
+  const info = useLiveQuery(async () => {
+    if (!subjectId || !(await db.subjects.get(subjectId))) return undefined
+    const { subcats, ids, questions, attempts, settings } = await loadPool(subjectId, picked)
+    const pool = subcategoryPool(ids, questions, attempts, settings)
+    return { subcats, pool, questionCount: questions.length }
+  }, [subjectId, picked.join()])
+
+  const start = async () => {
+    setError(undefined)
+    const q = await pickNext(subjectId, picked, [])
+    if (!q) return setError('There are no questions in that selection yet.')
+    localStorage.setItem('qb.lastSubject', subjectId)
+    onStart({
+      subjectId,
+      picked,
+      questionId: q.id,
+      phase: 'question',
+      elapsedMs: 0,
+      runningSince: Date.now(),
+      recent: [q.id],
+      totals: { count: 0, scored: 0, available: 0, seconds: 0 },
+    })
+  }
+
+  const name = (id: string) => info?.subcats.find((s) => s.id === id)?.name ?? '—'
+
+  return (
+    <div className="stack narrow">
+      <h1>Practice</h1>
+      <div className="card stack">
+        <MultiCategoryPicker
+          subjectId={subjectId}
+          subcategoryIds={picked}
+          allowCreate={false}
+          emptyHint="None picked: questions come from every subcategory of this subject."
+          onChange={(s, c) => {
+            setSubjectId(s)
+            setPicked(c)
+          }}
+        />
+        {info && (
+          <p className="muted small">
+            {info.questionCount} question{info.questionCount === 1 ? '' : 's'} available.
+          </p>
+        )}
+        <button className="primary block big" disabled={!subjectId || !info?.questionCount} onClick={start}>
+          Start
+        </button>
+        {error && <p className="error">{error}</p>}
+      </div>
+      {info && info.pool.length > 1 && (
+        <div className="card stack tight">
+          <h2>What comes up next</h2>
+          <p className="muted small">Chance each subcategory is picked, based on your marks and timing so far.</p>
+          {[...info.pool].sort((a, b) => b.chance - a.chance).map((p) => (
+            <div key={p.subcategoryId} className="bar-row">
+              <span className="bar-label">{name(p.subcategoryId)}</span>
+              <span className="bar"><span style={{ width: `${p.chance * 100}%` }} /></span>
+              <span className="bar-num">{Math.round(p.chance * 100)}%</span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/* ---------------- Session ---------------- */
+
+const elapsedOf = (a: Active, now = Date.now()) => a.elapsedMs + (a.runningSince ? now - a.runningSince : 0)
+
+function Session({ active, setActive, onEnd }: {
+  active: Active
+  setActive: (a: Active) => void
+  onEnd: (t: SessionTotals) => void
+}) {
+  const question = useLiveQuery(() => db.questions.get(active.questionId), [active.questionId])
+  const subcats = useLiveQuery(() => db.subcategories.toArray(), []) ?? []
+  const [, tick] = useState(0)
+  const [score, setScore] = useState<number>()
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (!active.runningSince) return
+    const t = setInterval(() => tick((n) => n + 1), 250)
+    return () => clearInterval(t)
+  }, [active.runningSince])
+
+  // The question vanished (deleted on another device): move on.
+  useEffect(() => {
+    if (question?.deleted) void next(false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [question])
+
+  if (!question) return <p className="muted pad">Loading…</p>
+
+  const allowed = allowedSeconds(question.marks)
+  const elapsed = elapsedOf(active) / 1000
+  const remaining = allowed - elapsed
+  const paused = active.phase === 'question' && !active.runningSince
+
+  const pause = () => setActive({ ...active, elapsedMs: elapsedOf(active), runningSince: null })
+  const resume = () => setActive({ ...active, runningSince: Date.now() })
+  const reveal = () => {
+    setScore(undefined)
+    setActive({ ...active, phase: 'marking', elapsedMs: elapsedOf(active), runningSince: null })
+  }
+
+  async function next(record: boolean) {
+    if (busy) return
+    setBusy(true)
+    try {
+      let totals = active.totals
+      if (record && question && score !== undefined) {
+        const secondsTaken = Math.round(active.elapsedMs / 1000)
+        const attempt: Attempt = stamp({
+          questionId: question.id,
+          subjectId: question.subjectId,
+          subcategoryIds: question.subcategoryIds,
+          marksAvailable: question.marks,
+          marksScored: score,
+          secondsTaken,
+          secondsAllowed: allowed,
+          at: Date.now(),
+        })
+        await db.attempts.add(attempt)
+        totals = {
+          count: totals.count + 1,
+          scored: totals.scored + score,
+          available: totals.available + question.marks,
+          seconds: totals.seconds + secondsTaken,
+        }
+      }
+      const q = await pickNext(active.subjectId, active.picked, active.recent)
+      if (!q) return onEnd(totals)
+      setScore(undefined)
+      setActive({
+        ...active,
+        questionId: q.id,
+        phase: 'question',
+        elapsedMs: 0,
+        runningSince: Date.now(),
+        recent: [...active.recent, q.id].slice(-20),
+        totals,
+      })
+      window.scrollTo({ top: 0 })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const tags = question.subcategoryIds.map((id) => subcats.find((s) => s.id === id)?.name).filter(Boolean).join(', ')
+  const over = remaining < 0
+  const progress = Math.min(1, elapsed / allowed)
+
+  return (
+    <div className="stack session">
+      <div className="card session-bar">
+        <div className="session-info">
+          <strong>{question.label}</strong>
+          <span className="muted small">{tags} · {question.marks} mark{question.marks === 1 ? '' : 's'}</span>
+        </div>
+        <div className={`timer ${over ? 'over' : ''} ${paused ? 'paused' : ''}`} aria-live="off">
+          {over ? `+${clock(-remaining)}` : clock(Math.ceil(remaining))}
+          <span className="timer-sub">{over ? 'over time' : `of ${clock(allowed)}`}</span>
+        </div>
+        <div className="session-actions">
+          {active.phase === 'question' && (
+            paused
+              ? <button className="primary" onClick={resume}>▶ Resume</button>
+              : <button onClick={pause}>❚❚ Pause</button>
+          )}
+          <button className="ghost" onClick={() => onEnd(active.totals)}>End</button>
+        </div>
+        <div className={`timer-bar ${over ? 'over' : ''}`}><span style={{ width: `${progress * 100}%` }} /></div>
+      </div>
+
+      <div className={`card question-body ${paused ? 'blurred' : ''}`}>
+        <ImageStack ids={question.questionImageIds} label="Question" />
+        {paused && <div className="paused-cover"><button className="primary big" onClick={resume}>▶ Resume</button></div>}
+      </div>
+
+      {active.phase === 'question' ? (
+        <div className="row-buttons sticky-actions">
+          <button className="ghost" disabled={busy} onClick={() => next(false)} title="Skip without recording">Skip</button>
+          <span className="spacer" />
+          <button className="primary big" onClick={reveal}>Show answer</button>
+        </div>
+      ) : (
+        <>
+          <div className="card scheme">
+            <h2>Mark scheme</h2>
+            <ImageStack ids={question.schemeImageIds} label="Mark scheme" />
+          </div>
+          <div className="card stack tight sticky-actions">
+            <div className="row-buttons">
+              <h2>How many marks did you get?</h2>
+              <span className="spacer" />
+              <span className="muted small">
+                Time: {formatSecs(active.elapsedMs / 1000)}
+                {active.elapsedMs / 1000 > allowed && ` (${formatSecs(active.elapsedMs / 1000 - allowed)} over)`}
+              </span>
+            </div>
+            <MarkInput max={question.marks} value={score} onChange={setScore} />
+            <button className="primary block big" disabled={score === undefined || busy} onClick={() => next(true)}>
+              Save & next question
+            </button>
+          </div>
+        </>
+      )}
+      <p className="muted small center">
+        This session: {active.totals.count} done · {active.totals.scored}/{active.totals.available} marks
+      </p>
+    </div>
+  )
+}
+
+function MarkInput({ max, value, onChange }: { max: number; value?: number; onChange: (n: number) => void }) {
+  if (max <= 20) {
+    return (
+      <div className="mark-buttons">
+        {Array.from({ length: max + 1 }, (_, i) => (
+          <button key={i} className={value === i ? 'on' : ''} aria-pressed={value === i} onClick={() => onChange(i)}>
+            {i}
+          </button>
+        ))}
+      </div>
+    )
+  }
+  return (
+    <label>
+      <span>Marks (0–{max})</span>
+      <input
+        inputMode="numeric"
+        value={value ?? ''}
+        onChange={(e) => {
+          const n = Number(e.target.value.replace(/\D/g, ''))
+          if (e.target.value === '') return
+          onChange(Math.min(max, n))
+        }}
+      />
+    </label>
+  )
+}
+
+function Summary({ totals, onDone }: { totals: SessionTotals; onDone: () => void }) {
+  const pct = totals.available ? Math.round((totals.scored / totals.available) * 100) : 0
+  return (
+    <div className="stack narrow">
+      <h1>Session finished</h1>
+      <div className="card summary-grid">
+        <div><strong>{totals.count}</strong><span>questions</span></div>
+        <div><strong>{totals.scored}/{totals.available}</strong><span>marks ({pct}%)</span></div>
+        <div><strong>{formatSecs(totals.seconds)}</strong><span>time</span></div>
+      </div>
+      <div className="row-buttons">
+        <button className="primary" onClick={onDone}>Practise again</button>
+        <button onClick={() => go('home')}>Home</button>
+      </div>
+    </div>
+  )
+}
+
+function clock(secs: number) {
+  const s = Math.floor(Math.max(0, secs))
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+

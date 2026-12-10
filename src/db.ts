@@ -30,7 +30,8 @@ export interface Region {
 
 export interface Question extends Base {
   subjectId: string
-  subcategoryId: string
+  /** One or more subcategories of the subject. */
+  subcategoryIds: string[]
   label: string
   marks: number
   /** Cropped images (ids in `blobs`), shown top to bottom. */
@@ -44,7 +45,8 @@ export interface Question extends Base {
 export interface Attempt extends Base {
   questionId: string
   subjectId: string
-  subcategoryId: string
+  /** The question's subcategories at the time of the attempt. */
+  subcategoryIds: string[]
   marksAvailable: number
   marksScored: number
   /** Seconds the timer actually ran (pauses excluded). */
@@ -64,6 +66,24 @@ export interface SourceDoc {
   createdAt: number
 }
 
+/** App settings; one row with id 'main'. Synced like other records. */
+export interface SettingsRow {
+  id: 'main'
+  updatedAt: number
+  /** How much lost marks raise how often a topic comes back. */
+  marksWeight: number
+  /** How much going over time raises it. */
+  timeWeight: number
+  /** After this many days an attempt counts half as much. */
+  halfLifeDays: number
+}
+
+export const DEFAULT_SETTINGS: Omit<SettingsRow, 'id' | 'updatedAt'> = {
+  marksWeight: 1,
+  timeWeight: 1,
+  halfLifeDays: 14,
+}
+
 export interface StoredBlob {
   id: string
   blob: Blob
@@ -78,6 +98,7 @@ export const db = new Dexie('question-bank') as Dexie & {
   attempts: EntityTable<Attempt, 'id'>
   sources: EntityTable<SourceDoc, 'id'>
   blobs: EntityTable<StoredBlob, 'id'>
+  settings: EntityTable<SettingsRow, 'id'>
 }
 
 db.version(1).stores({
@@ -88,6 +109,22 @@ db.version(1).stores({
   sources: 'id, createdAt',
   blobs: 'id',
 })
+
+// v2: questions and attempts can belong to several subcategories.
+db.version(2)
+  .stores({
+    questions: 'id, subjectId, *subcategoryIds, updatedAt',
+    attempts: 'id, questionId, subjectId, *subcategoryIds, at, updatedAt',
+    settings: 'id',
+  })
+  .upgrade(async (tx) => {
+    for (const table of ['questions', 'attempts']) {
+      await tx.table(table).toCollection().modify((row: Record<string, unknown>) => {
+        if (!row.subcategoryIds) row.subcategoryIds = row.subcategoryId ? [row.subcategoryId] : []
+        delete row.subcategoryId
+      })
+    }
+  })
 
 export const uid = () => crypto.randomUUID()
 
@@ -128,7 +165,7 @@ export async function updateRecord(
 
 export async function countQuestions(where: { subjectId?: string; subcategoryId?: string }) {
   const [key, value] = where.subcategoryId
-    ? ['subcategoryId', where.subcategoryId]
+    ? ['subcategoryIds', where.subcategoryId]
     : ['subjectId', where.subjectId!]
   const rows = await db.questions.where(key).equals(value).toArray()
   return live(rows).length
@@ -158,4 +195,15 @@ export async function deleteSource(src: SourceDoc) {
 /** Ask the browser not to evict our data when storage is low. */
 export function requestPersistentStorage() {
   navigator.storage?.persist?.().catch(() => {})
+}
+
+/* ---------- Settings ---------- */
+
+export async function getSettings(): Promise<SettingsRow> {
+  return (await db.settings.get('main')) ?? { id: 'main', updatedAt: 0, ...DEFAULT_SETTINGS }
+}
+
+export async function saveSettings(changes: Partial<Omit<SettingsRow, 'id'>>) {
+  const cur = await getSettings()
+  await db.settings.put({ ...cur, ...changes, updatedAt: Date.now() })
 }

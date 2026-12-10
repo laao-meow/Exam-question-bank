@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
-import { CategoryPicker } from '../components/CategoryPicker'
+import { MultiCategoryPicker } from '../components/MultiCategoryPicker'
 import { SourceViewer, type ShownRegion } from '../components/SourceViewer'
 import { db, deleteSource, live, stamp, type Question, type Region } from '../db'
 import { cropRegions, forgetSource, importFile } from '../lib/sourceRender'
@@ -21,10 +21,11 @@ export function AddQuestions() {
   const [drawOn, setDrawOn] = useState(!coarsePointer)
 
   const [prefix, setPrefix] = useState('')
+  const [prefixTyped, setPrefixTyped] = useState(false)
   const [number, setNumber] = useState('1')
   const [marks, setMarks] = useState('')
   const [subjectId, setSubjectId] = useState('')
-  const [subcategoryId, setSubcategoryId] = useState('')
+  const [subcategoryIds, setSubcategoryIds] = useState<string[]>([])
 
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState<{ kind: 'ok' | 'error'; text: string }>()
@@ -33,25 +34,39 @@ export function AddQuestions() {
   const scheme = sources.find((s) => s.id === schemeId)
   const shownSource = mode === 'question' ? paper : scheme
 
+  /** Switch question paper; the paper name follows it unless the user typed their own. */
+  const choosePaper = (id: string, name?: string) => {
+    setPaperId(id)
+    if (name && !prefixTyped) {
+      setPrefix(name)
+      setNumber('1')
+    }
+  }
+
   const upload = async (files: FileList | null) => {
     if (!files?.length) return
     setBusy(true)
     setMsg(undefined)
     const errors: string[] = []
-    let last
+    const added = []
     for (const f of Array.from(files)) {
       try {
-        last = await importFile(f)
+        added.push(await importFile(f))
       } catch (e) {
         errors.push((e as Error).message)
       }
     }
     setBusy(false)
-    if (last) {
-      // Put the new file where it's most likely wanted.
-      if (mode === 'question') setPaperId(last.id)
-      else setSchemeId(last.id)
-      if (!prefix) setPrefix(last.name)
+    // Guess which file is which: names like "…mark scheme…" or "…_ms" are mark schemes.
+    const looksLikeScheme = (n: string) => /mark|scheme|(^|[^a-z])ms([^a-z]|$)/i.test(n)
+    const schemes = added.filter((s) => looksLikeScheme(s.name))
+    const papers = added.filter((s) => !looksLikeScheme(s.name))
+    if (added.length === 1) {
+      if (mode === 'question') choosePaper(added[0].id, added[0].name)
+      else setSchemeId(added[0].id)
+    } else {
+      if (papers[0]) choosePaper(papers[0].id, papers[0].name)
+      if (schemes[0]) setSchemeId(schemes[0].id)
     }
     if (errors.length) setMsg({ kind: 'error', text: errors.join('\n') })
   }
@@ -90,7 +105,7 @@ export function AddQuestions() {
     !sRegions.length && 'draw at least one box around the mark scheme',
     !(Number.isInteger(marksNum) && marksNum >= 1 && marksNum <= 200) && 'enter the total marks',
     !subjectId && 'choose a subject',
-    !subcategoryId && 'choose a subcategory',
+    !subcategoryIds.length && 'choose at least one subcategory',
   ].filter(Boolean) as string[]
 
   const save = async () => {
@@ -102,7 +117,7 @@ export function AddQuestions() {
       const schemeImageIds = await cropRegions(sRegions)
       const q: Question = stamp({
         subjectId,
-        subcategoryId,
+        subcategoryIds,
         label: label || 'Untitled question',
         marks: marksNum,
         questionImageIds,
@@ -153,7 +168,11 @@ export function AddQuestions() {
               <span>{mode === 'question' ? 'Question paper' : 'Mark scheme file'}</span>
               <select
                 value={mode === 'question' ? paperId : schemeId}
-                onChange={(e) => (mode === 'question' ? setPaperId : setSchemeId)(e.target.value)}
+                onChange={(e) =>
+                  mode === 'question'
+                    ? choosePaper(e.target.value, sources.find((x) => x.id === e.target.value)?.name)
+                    : setSchemeId(e.target.value)
+                }
               >
                 <option value="">{sources.length ? 'Choose a file…' : 'Upload a file first'}</option>
                 {sources.map((s) => (
@@ -212,7 +231,7 @@ export function AddQuestions() {
         <h2>Question details</h2>
         <label>
           <span>Paper name</span>
-          <input value={prefix} onChange={(e) => setPrefix(e.target.value)} placeholder="e.g. June 2023 Paper 1" />
+          <input value={prefix} onChange={(e) => { setPrefix(e.target.value); setPrefixTyped(e.target.value !== '') }} placeholder="e.g. June 2023 Paper 1" />
         </label>
         <div className="row">
           <label>
@@ -225,12 +244,12 @@ export function AddQuestions() {
           </label>
         </div>
         {marksNum > 0 && <p className="muted small">Time allowed: {formatSecs(marksNum * 45)}</p>}
-        <CategoryPicker
+        <MultiCategoryPicker
           subjectId={subjectId}
-          subcategoryId={subcategoryId}
+          subcategoryIds={subcategoryIds}
           onChange={(s, c) => {
             setSubjectId(s)
-            setSubcategoryId(c)
+            setSubcategoryIds(c)
           }}
         />
         <p className="muted small">Saving as: <strong>{label || 'Untitled question'}</strong></p>

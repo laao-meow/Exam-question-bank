@@ -2,13 +2,18 @@ import { AddQuestions } from './pages/AddQuestions'
 import { Categories } from './pages/Categories'
 import { Home } from './pages/Home'
 import { Library } from './pages/Library'
+import { Practice } from './pages/Practice'
+import { Settings } from './pages/Settings'
 import { useRoute, type Route } from './lib/router'
 
-const NAV: { route: Route; label: string; icon: string }[] = [
+/** `wide: true` items are hidden from the phone's bottom bar (reachable from Home instead). */
+const NAV: { route: Route; label: string; icon: string; wide?: boolean }[] = [
   { route: 'home', label: 'Home', icon: '⌂' },
+  { route: 'practice', label: 'Practice', icon: '▶' },
   { route: 'library', label: 'Library', icon: '▤' },
   { route: 'add', label: 'Add', icon: '＋' },
-  { route: 'categories', label: 'Subjects', icon: '◫' },
+  { route: 'categories', label: 'Subjects', icon: '◫', wide: true },
+  { route: 'settings', label: 'Settings', icon: '⚙', wide: true },
 ]
 
 export default function App() {
@@ -18,7 +23,7 @@ export default function App() {
       <nav className="nav">
         <span className="brand">Question Bank</span>
         {NAV.map((n) => (
-          <a key={n.route} href={`#/${n.route}`} className={route === n.route ? 'active' : ''}>
+          <a key={n.route} href={`#/${n.route}`} className={`${route === n.route ? 'active' : ''} ${n.wide ? 'wide-only' : ''}`}>
             <span className="nav-icon" aria-hidden>{n.icon}</span>
             <span>{n.label}</span>
           </a>
@@ -26,7 +31,9 @@ export default function App() {
       </nav>
       <main className="main">
         {route === 'home' && <Home />}
+        {route === 'practice' && <Practice />}
         {route === 'library' && <Library />}
+        {route === 'settings' && <Settings />}
         {route === 'add' && <AddQuestions />}
         {route === 'categories' && <Categories />}
       </main>

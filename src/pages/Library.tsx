@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { CategoryPicker } from '../components/CategoryPicker'
+import { MultiCategoryPicker } from '../components/MultiCategoryPicker'
 import { Modal } from '../components/Modal'
 import { ImageStack, StoredImage } from '../components/StoredImage'
 import { db, deleteQuestion, live, updateRecord, type Question } from '../db'
@@ -19,7 +20,7 @@ export function Library() {
     let rows = await db.questions.toArray()
     rows = live(rows)
     if (subjectId) rows = rows.filter((q) => q.subjectId === subjectId)
-    if (subcategoryId) rows = rows.filter((q) => q.subcategoryId === subcategoryId)
+    if (subcategoryId) rows = rows.filter((q) => q.subcategoryIds.includes(subcategoryId))
     return rows.sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true }))
   }, [subjectId, subcategoryId])
 
@@ -53,7 +54,7 @@ export function Library() {
             <div className="q-meta">
               <strong>{q.label}</strong>
               <span className="chip" style={{ '--c': colorOf(q.subjectId) } as React.CSSProperties}>
-                {nameOf(subjects, q.subjectId)} › {nameOf(subcats, q.subcategoryId)}
+                {nameOf(subjects, q.subjectId)} › {q.subcategoryIds.map((id) => nameOf(subcats, id)).join(', ')}
               </span>
               <span className="muted small">{q.marks} mark{q.marks === 1 ? '' : 's'} · {formatSecs(q.marks * 45)}</span>
             </div>
@@ -72,14 +73,14 @@ function QuestionDetail({ question, onClose }: { question: Question; onClose: ()
   const [label, setLabel] = useState(q.label)
   const [marks, setMarks] = useState(String(q.marks))
   const [subjectId, setSubjectId] = useState(q.subjectId)
-  const [subcategoryId, setSubcategoryId] = useState(q.subcategoryId)
+  const [subcategoryIds, setSubcategoryIds] = useState(q.subcategoryIds)
 
   const marksNum = Number(marks)
-  const valid = label.trim() && Number.isInteger(marksNum) && marksNum >= 1 && subjectId && subcategoryId
+  const valid = label.trim() && Number.isInteger(marksNum) && marksNum >= 1 && subjectId && subcategoryIds.length > 0
 
   const save = async () => {
     if (!valid) return
-    await updateRecord('questions', q.id, { label: label.trim(), marks: marksNum, subjectId, subcategoryId })
+    await updateRecord('questions', q.id, { label: label.trim(), marks: marksNum, subjectId, subcategoryIds })
     setEditing(false)
   }
   const remove = async () => {
@@ -94,7 +95,7 @@ function QuestionDetail({ question, onClose }: { question: Question; onClose: ()
         <div className="stack">
           <label><span>Name</span><input value={label} onChange={(e) => setLabel(e.target.value)} /></label>
           <label><span>Total marks</span><input value={marks} inputMode="numeric" onChange={(e) => setMarks(e.target.value.replace(/\D/g, ''))} /></label>
-          <CategoryPicker subjectId={subjectId} subcategoryId={subcategoryId} onChange={(s, c) => { setSubjectId(s); setSubcategoryId(c) }} />
+          <MultiCategoryPicker subjectId={subjectId} subcategoryIds={subcategoryIds} onChange={(s, c) => { setSubjectId(s); setSubcategoryIds(c) }} />
           <div className="row-buttons">
             <button className="primary" disabled={!valid} onClick={save}>Save changes</button>
             <button className="ghost" onClick={() => setEditing(false)}>Cancel</button>
