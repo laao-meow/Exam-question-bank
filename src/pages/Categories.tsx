@@ -1,0 +1,84 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { byName } from '../components/CategoryPicker'
+import { SUBJECT_COLORS, addSubcategory, addSubject, countQuestions, db, live, updateRecord, type Subject } from '../db'
+
+export function Categories() {
+  const subjects = useLiveQuery(async () => live(await db.subjects.toArray()).sort(byName), [])
+  const subcats = useLiveQuery(async () => live(await db.subcategories.toArray()).sort(byName), []) ?? []
+  const counts = useLiveQuery(async () => {
+    const m = new Map<string, number>()
+    for (const q of live(await db.questions.toArray())) {
+      m.set(q.subjectId, (m.get(q.subjectId) ?? 0) + 1)
+      m.set(q.subcategoryId, (m.get(q.subcategoryId) ?? 0) + 1)
+    }
+    return m
+  }, []) ?? new Map<string, number>()
+
+  const newSubject = async () => {
+    const name = prompt('New subject name (e.g. Chemistry)')?.trim()
+    if (name) await addSubject(name)
+  }
+  const rename = async (table: 'subjects' | 'subcategories', id: string, old: string) => {
+    const name = prompt('Rename to', old)?.trim()
+    if (name && name !== old) await updateRecord(table, id, { name })
+  }
+  const removeSubject = async (s: Subject) => {
+    const n = await countQuestions({ subjectId: s.id })
+    if (n) return alert(`“${s.name}” still has ${n} question${n === 1 ? '' : 's'}. Move or delete them in the Library first.`)
+    if (!confirm(`Delete the subject “${s.name}” and its subcategories?`)) return
+    await updateRecord('subjects', s.id, { deleted: 1 })
+    for (const c of subcats.filter((c) => c.subjectId === s.id)) await updateRecord('subcategories', c.id, { deleted: 1 })
+  }
+  const removeSubcat = async (id: string, name: string) => {
+    const n = await countQuestions({ subcategoryId: id })
+    if (n) return alert(`“${name}” still has ${n} question${n === 1 ? '' : 's'}. Move or delete them in the Library first.`)
+    if (confirm(`Delete the subcategory “${name}”?`)) await updateRecord('subcategories', id, { deleted: 1 })
+  }
+
+  return (
+    <div className="stack">
+      <div className="row-buttons">
+        <h1>Subjects</h1>
+        <span className="spacer" />
+        <button className="primary" onClick={newSubject}>+ New subject</button>
+      </div>
+      {subjects && !subjects.length && <div className="card empty"><p>Create a subject (e.g. Physics), then add subcategories inside it (e.g. Electricity).</p></div>}
+      {subjects?.map((s) => (
+        <div key={s.id} className="card subject-card" style={{ '--c': s.color } as React.CSSProperties}>
+          <div className="row-buttons">
+            <span className="dot" />
+            <h2>{s.name}</h2>
+            <span className="muted small">{counts.get(s.id) ?? 0} questions</span>
+            <span className="spacer" />
+            <select
+              aria-label="Colour"
+              className="color-select"
+              value={s.color}
+              onChange={(e) => updateRecord('subjects', s.id, { color: e.target.value })}
+              style={{ background: s.color }}
+            >
+              {SUBJECT_COLORS.map((c) => <option key={c} value={c} style={{ background: c }}>■</option>)}
+            </select>
+            <button className="ghost small" onClick={() => rename('subjects', s.id, s.name)}>Rename</button>
+            <button className="ghost small danger" onClick={() => removeSubject(s)}>Delete</button>
+          </div>
+          <ul className="subcats">
+            {subcats.filter((c) => c.subjectId === s.id).map((c) => (
+              <li key={c.id}>
+                <span>{c.name}</span>
+                <span className="muted small">{counts.get(c.id) ?? 0}</span>
+                <span className="spacer" />
+                <button className="ghost small" onClick={() => rename('subcategories', c.id, c.name)}>Rename</button>
+                <button className="ghost small danger" onClick={() => removeSubcat(c.id, c.name)}>Delete</button>
+              </li>
+            ))}
+          </ul>
+          <button className="small" onClick={async () => {
+            const name = prompt(`New subcategory in ${s.name}`)?.trim()
+            if (name) await addSubcategory(s.id, name)
+          }}>+ Add subcategory</button>
+        </div>
+      ))}
+    </div>
+  )
+}
