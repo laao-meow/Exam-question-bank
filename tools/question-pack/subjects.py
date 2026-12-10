@@ -9,7 +9,7 @@ CONFIG = {
     'chemistry': dict(
         key_prefix='ocr-chem', subject='Chemistry', alevel='H432', as_='H032', preset='ocr-a-chem-h432', ntopics=45,
         overrides='chemistry-tag-overrides.txt', out='OCR-Chemistry-past-papers.qbpack',
-        title='OCR A Level Chemistry A (H432/01, H432/03 + AS H032): past papers June 2016 – June 2025'),
+        title='OCR A Level Chemistry A (H432/01–03 + AS H032): past papers June 2016 – June 2025'),
 }
 C = CONFIG[SUBJECT]
 GENERIC = {'1.1.1 Planning', '1.1.2 Implementing', '1.1.3 Analysis', '1.1.4 Evaluation', '1.2.1 Practical skills',
