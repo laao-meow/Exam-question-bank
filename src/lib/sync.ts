@@ -179,6 +179,8 @@ async function uploadImages(remote: Remote) {
     q.questionImageIds.forEach((i) => ids.add(i))
     q.schemeImageIds.forEach((i) => ids.add(i))
   }
+  // Pictures of Pencil writing saved with mistakes.
+  for (const a of await db.attempts.toArray()) if (!a.deleted && a.workImageId) ids.add(a.workImageId)
   const todo = (await db.blobs.bulkGet([...ids])).filter((b) => b && !b.uploaded)
   setStatus({ pendingImages: todo.length })
   await runLimited(todo, 4, async (b) => {
@@ -227,6 +229,8 @@ async function fetchMissingImages(remote: Remote) {
     q.questionImageIds.forEach((i) => ids.add(i))
     q.schemeImageIds.forEach((i) => ids.add(i))
   }
+  // Pictures of Pencil writing saved with mistakes.
+  for (const a of await db.attempts.toArray()) if (!a.deleted && a.workImageId) ids.add(a.workImageId)
   const have = await db.blobs.bulkGet([...ids])
   const missing = [...ids].filter((_, i) => !have[i])
   if (!missing.length) return

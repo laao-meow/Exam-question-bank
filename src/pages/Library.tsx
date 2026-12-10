@@ -193,6 +193,7 @@ function QuestionDetail({ question, onClose }: { question: Question; onClose: ()
         </div>
       )}
       <ImageStack ids={q.questionImageIds} label="Question" />
+      <PastMistakes question={q} />
       <button className="block" onClick={() => setShowScheme((s) => !s)}>
         {showScheme ? 'Hide mark scheme' : 'Show mark scheme'}
       </button>
@@ -209,4 +210,34 @@ function QuestionDetail({ question, onClose }: { question: Question; onClose: ()
 function markLine(q: Question) {
   if (!isExam(q)) return 'Correct / incorrect · no timer'
   return `${q.marks} mark${q.marks === 1 ? '' : 's'} · ${formatSecs(q.marks * 45)}`
+}
+
+/** Mistakes on this question where Pencil writing was saved, newest first. */
+function PastMistakes({ question }: { question: Question }) {
+  const rows = useLiveQuery(
+    async () => live(await db.attempts.where('questionId').equals(question.id).toArray()).filter((a) => a.workImageId).sort((a, b) => b.at - a.at),
+    [question.id],
+  )
+  const [open, setOpen] = useState(false)
+  if (!rows?.length) return null
+  return (
+    <div className="card stack tight">
+      <button className="block" onClick={() => setOpen((o) => !o)}>
+        {open ? 'Hide' : 'Show'} your past mistakes ({rows.length})
+      </button>
+      {open && (
+        <div className="past-mistakes">
+          {rows.map((a) => (
+            <div key={a.id} className="stack tight">
+              <span className="muted small">
+                {new Date(a.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })} ·{' '}
+                {a.official === false ? 'Incorrect' : `${a.marksScored}/${a.marksAvailable} marks`}
+              </span>
+              <StoredImage id={a.workImageId!} alt="Your writing on this question" />
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
 }

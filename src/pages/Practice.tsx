@@ -1,10 +1,11 @@
 import { bySpecOrder } from '../lib/specPresets'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ExamToggle, type KindFilter } from '../components/ExamToggle'
 import { MultiCategoryPicker } from '../components/MultiCategoryPicker'
 import { ImageStack } from '../components/StoredImage'
-import { db, getSettings, isExam, live, stamp, updateRecord, type Attempt, type Question, type Subcategory } from '../db'
+import { Scratchpad, clearScratch, type ScratchHandle } from '../components/Scratchpad'
+import { db, getSettings, isExam, live, stamp, uid, updateRecord, type Attempt, type Question, type Subcategory } from '../db'
 import { go } from '../lib/router'
 import { countAttempts } from '../lib/stats'
 import { allowedSeconds, chooseNext, subcategoryPool } from '../lib/weighting'
@@ -35,6 +36,8 @@ interface Active {
   runningSince: number | null
   recent: string[]
   totals: SessionTotals
+  /** Counts questions shown, so the writing area starts fresh even if the same question comes again. */
+  seq?: number
 }
 
 const KEY = 'qb.activeSession'
@@ -192,6 +195,13 @@ function Session({ active, setActive, onEnd }: {
   const [, tick] = useState(0)
   const [score, setScore] = useState<number>()
   const [busy, setBusy] = useState(false)
+  const scratch = useRef<ScratchHandle | null>(null)
+  // Pencil writing on/off, remembered between questions and visits.
+  const [writing, setWritingState] = useState(() => localStorage.getItem('qb.writing') === '1')
+  const setWriting = (v: boolean) => {
+    localStorage.setItem('qb.writing', v ? '1' : '0')
+    setWritingState(v)
+  }
 
   useEffect(() => {
     if (!active.runningSince) return
@@ -204,6 +214,19 @@ function Session({ active, setActive, onEnd }: {
     if (question?.deleted) void next(false)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [question])
+
+  // Keep the writing toolbar just below the sticky timer bar.
+  const bar = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = bar.current
+    if (!el) return
+    const set = () => document.documentElement.style.setProperty('--session-bar-h', `${(parseFloat(getComputedStyle(el).top) || 0) + el.offsetHeight}px`)
+    set()
+    const ro = new ResizeObserver(set)
+    ro.observe(el)
+    window.addEventListener('resize', set)
+    return () => { ro.disconnect(); window.removeEventListener('resize', set) }
+  })
 
   // Switching the question between Exam and Non official changes how it's marked: start the marking over.
   const kindNow = question ? `${isExam(question)}:${question.marks}` : ''
@@ -235,6 +258,17 @@ function Session({ active, setActive, onEnd }: {
       if (record && question && score !== undefined && (!exam || timed)) {
         const secondsTaken = Math.round(active.elapsedMs / 1000)
         const marksAvailable = exam ? question.marks : 1
+        // Mistakes keep a picture of any Pencil writing and are queued for Google Drive (unless turned off).
+        const mistake = score < marksAvailable
+        let workImageId: string | undefined
+        if (mistake && scratch.current?.hasWriting()) {
+          const blob = await scratch.current.exportImage().catch(() => null)
+          if (blob) {
+            workImageId = uid()
+            await db.blobs.put({ id: workImageId, blob })
+          }
+        }
+        const driveOn = (await getSettings()).driveUpload !== false
         const attempt: Attempt = stamp({
           questionId: question.id,
           subjectId: question.subjectId,
@@ -245,6 +279,7 @@ function Session({ active, setActive, onEnd }: {
           secondsAllowed: allowed,
           at: Date.now(),
           official: exam,
+          ...(mistake ? { drive: driveOn ? 'pending' as const : 'off' as const, ...(workImageId ? { workImageId } : {}) } : {}),
         })
         await db.attempts.add(attempt)
         totals = exam
@@ -252,10 +287,12 @@ function Session({ active, setActive, onEnd }: {
           : { ...totals, count: totals.count + 1, nonCount: (totals.nonCount ?? 0) + 1, correct: (totals.correct ?? 0) + score, seconds: totals.seconds + secondsTaken }
       }
       const q = await pickNext(active.subjectId, active.picked, active.recent, active.kind)
+      clearScratch()
       if (!q) return onEnd(totals)
       setScore(undefined)
       setActive({
         ...active,
+        seq: (active.seq ?? 0) + 1,
         questionId: q.id,
         phase: 'question',
         elapsedMs: 0,
@@ -275,7 +312,7 @@ function Session({ active, setActive, onEnd }: {
 
   return (
     <div className="stack session">
-      <div className="card session-bar">
+      <div className="card session-bar" ref={bar}>
         <div className="session-info">
           <strong>{question.label}</strong>
           <span className="muted small">
@@ -296,13 +333,20 @@ function Session({ active, setActive, onEnd }: {
               ? <button className="primary" onClick={resume}>▶ Resume</button>
               : <button onClick={pause}>❚❚ Pause</button>
           )}
-          <button className="ghost" onClick={() => onEnd(active.totals)}>End</button>
+          <button className="ghost" onClick={() => { clearScratch(); onEnd(active.totals) }}>End</button>
         </div>
         {timed && <div className={`timer-bar ${over ? 'over' : ''}`}><span style={{ width: `${progress * 100}%` }} /></div>}
       </div>
 
       <div className={`card question-body ${paused ? 'blurred' : ''}`}>
-        <ImageStack ids={question.questionImageIds} label="Question" />
+        <Scratchpad
+          key={active.seq ?? 0}
+          questionId={question.id}
+          imageIds={question.questionImageIds}
+          writing={writing && !paused}
+          onWritingChange={setWriting}
+          handle={scratch}
+        />
         {paused && <div className="paused-cover"><button className="primary big" onClick={resume}>▶ Resume</button></div>}
       </div>
 

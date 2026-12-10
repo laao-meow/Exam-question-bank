@@ -360,3 +360,26 @@ textarea { font: inherit; font-size: 0.95rem; border: 1px solid var(--line); bor
 .untimed { min-width: 1px; font-weight: 600; color: var(--muted, #6b7280); }
 .correct-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .correct-buttons button { padding: 14px 8px; font-size: 1.05rem; }
+
+/* Pencil writing (Practice) */
+.scratch { display: flex; flex-direction: column; gap: 8px; }
+.scratch-area { position: relative; }
+.scratch-space { border: 1px dashed var(--line); border-radius: 6px; margin-top: 8px; background:
+  repeating-linear-gradient(to bottom, transparent 0, transparent 31px, #eef2f7 31px, #eef2f7 32px), #fff; }
+.scratch-canvas { position: absolute; inset: 0; pointer-events: none; }
+.scratch-area.writing .scratch-canvas { pointer-events: auto; touch-action: pan-y pinch-zoom; cursor: crosshair; }
+.scratch-area.writing.finger .scratch-canvas { touch-action: none; }
+.scratch-area.writing { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.scratch-tools { position: sticky; top: calc(var(--session-bar-h, 0px) + 4px); z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.06); }
+.scratch-tools .tool { min-width: 40px; height: 40px; padding: 0 8px; font-size: 1.1rem; line-height: 1; }
+.scratch-tools .tool.text { font-size: 0.9rem; }
+.scratch-tools .tool.on { outline: 2px solid var(--accent, #2563eb); outline-offset: 1px; }
+.tool-black { color: #111827; } .tool-blue { color: #1d4ed8; } .tool-red { color: #dc2626; }
+.tool-highlight { color: #eab308; }
+.tool-sep { width: 1px; height: 28px; background: var(--line); }
+.tool-finger { display: flex; align-items: center; gap: 4px; font-size: 0.85rem; flex-direction: row; }
+.tool-finger input { width: auto; }
+.question-body.blurred .scratch-canvas { filter: blur(14px); }
+.past-mistakes { display: flex; flex-direction: column; gap: 12px; }
+.past-mistakes img { width: 100%; border: 1px solid var(--line); border-radius: 6px; }

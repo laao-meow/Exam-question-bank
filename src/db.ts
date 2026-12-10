@@ -65,6 +65,10 @@ export interface Attempt extends Base {
   at: number
   /** false = a non official question, marked only correct (1/1) or incorrect (0/1), with no timer. */
   official?: boolean
+  /** Mistakes only: picture of the question with the user's Pencil writing (id in `blobs`). */
+  workImageId?: string
+  /** Mistakes only: 'pending' = still to copy to Google Drive, 'done' = copied, 'off' = Drive upload was turned off. */
+  drive?: 'pending' | 'done' | 'off'
 }
 
 /** An uploaded PDF or image that questions are cropped from. Kept on this device only. */
@@ -88,6 +92,8 @@ export interface SettingsRow {
   timeWeight: number
   /** After this many days an attempt counts half as much. */
   halfLifeDays: number
+  /** Copy mistakes to Google Drive (missing = on). */
+  driveUpload?: boolean
 }
 
 export const DEFAULT_SETTINGS: Omit<SettingsRow, 'id' | 'updatedAt'> = {

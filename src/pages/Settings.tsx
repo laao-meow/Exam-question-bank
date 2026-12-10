@@ -21,6 +21,20 @@ export function Settings() {
     <div className="stack narrow">
       <h1>Settings</h1>
       <SyncCard />
+      <div className="card stack tight">
+        <h2>Google Drive</h2>
+        <label className="switch-row">
+          <input type="checkbox" role="switch" checked={s.driveUpload !== false} onChange={(e) => saveSettings({ driveUpload: e.target.checked })} />
+          <span className="switch" aria-hidden="true" />
+          <span>Upload mistakes to Google Drive</span>
+        </label>
+        <p className="muted small">
+          {s.driveUpload !== false
+            ? 'When you lose marks, a copy of the question (with any Pencil writing) is queued for your Google Drive.'
+            : 'Off: mistakes (and your writing) are still kept in the app, but are never copied to Google Drive, even if you turn this back on later.'}
+          {' '}Connecting Google Drive is coming soon; until then, copies wait in the app.
+        </p>
+      </div>
       <div className="card stack">
         <h2>How often topics come back</h2>
         <Slider
