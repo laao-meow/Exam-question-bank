@@ -30,10 +30,14 @@ Live at **https://laao-meow.github.io/Exam-question-bank/** (GitHub Pages, deplo
 1. ✅ Subjects, upload + crop, library
 2. ✅ Practice, timer, self-marking, weighting, settings
 3. ✅ Streak calendar, stats page
-4. ✅ Supabase sync + hosting. User ran the SQL successfully (in SQL Editor; the Logs Explorer gave misleading errors). **Not yet confirmed by the user that sync works on their real phone + computer**: ask first.
+4. ✅ Supabase sync + hosting (SQL already run by the user). **Not yet confirmed by the user that sync works on their real phone + computer**: ask first.
 5. ⏳ **Google Drive mistake copies** (next). Agreed details: whenever **any** marks are lost, save to Drive folder `Mistakes/<Subject>/`: an **image** of question + mark scheme **and** a text note (date, score, time taken, subcategories), **and** append an entry to a running Google Doc "<Subject> – Mistakes". Getting the same question wrong again adds a **new** copy. Must queue while offline and upload later. Needs the user to create a Google Cloud OAuth client ID (web app, authorised origin `https://laao-meow.github.io`); write step-by-step instructions.
 6. ⏳ Polish, export/import backup file, final setup notes.
 
 ## Testing tips
 - `npm run build`, then `npx vite preview --port 4173`, drive it with Playwright (pre-installed; `require('playwright')`).
 - To test sync without Supabase: run local Postgres (`/usr/lib/postgresql/16/bin`) with stub `auth`/`storage` schemas + `supabase/schema.sql`, and a small Node mock of the Supabase HTTP API (auth token/signup, `/rest/v1/records`, `/storage/v1/object/images/...`; note supabase-js uploads Blobs as multipart form data). Configure the app via Settings → Connect with `http://localhost:54321`.
+
+## Keeping this file up to date
+- At the end of every session that changed anything, update this file **and prune it**: record only what a future session needs (decisions, user preferences, current status, next step); collapse finished work to one line; delete resolved troubleshooting, one-off details and anything the code already makes obvious. Keep it under ~120 lines.
+- A Stop hook (`.claude/hooks/claude-md-check.sh`, wired in `.claude/settings.json`) reminds Claude once per stop when files changed since CLAUDE.md was last committed. Commit CLAUDE.md together with (or after) the work.
