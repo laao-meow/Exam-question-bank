@@ -1,3 +1,4 @@
+import { SyncBadge } from './components/SyncBadge'
 import { AddQuestions } from './pages/AddQuestions'
 import { Categories } from './pages/Categories'
 import { Home } from './pages/Home'
@@ -30,6 +31,7 @@ export default function App() {
             <span>{n.label}</span>
           </a>
         ))}
+        <a href="#/settings" className="nav-sync"><SyncBadge /></a>
       </nav>
       <main className="main">
         {route === 'home' && <Home />}

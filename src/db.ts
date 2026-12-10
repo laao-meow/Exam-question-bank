@@ -6,6 +6,8 @@ export interface Base {
   createdAt: number
   updatedAt: number
   deleted?: 0 | 1
+  /** 1 = changed on this device and not yet uploaded. Never uploaded itself. */
+  _dirty?: 0 | 1
 }
 
 export interface Subject extends Base {
@@ -70,6 +72,7 @@ export interface SourceDoc {
 export interface SettingsRow {
   id: 'main'
   updatedAt: number
+  _dirty?: 0 | 1
   /** How much lost marks raise how often a topic comes back. */
   marksWeight: number
   /** How much going over time raises it. */
@@ -89,6 +92,8 @@ export interface StoredBlob {
   blob: Blob
   width?: number
   height?: number
+  /** 1 = this image is in cloud storage. */
+  uploaded?: 0 | 1
 }
 
 export const db = new Dexie('question-bank') as Dexie & {
@@ -125,6 +130,44 @@ db.version(2)
       })
     }
   })
+
+// v3: track which records still need uploading.
+export const SYNCED_TABLES = ['subjects', 'subcategories', 'questions', 'attempts', 'settings'] as const
+export type SyncedTable = (typeof SYNCED_TABLES)[number]
+
+db.version(3)
+  .stores({
+    subjects: 'id, updatedAt, _dirty',
+    subcategories: 'id, subjectId, updatedAt, _dirty',
+    questions: 'id, subjectId, *subcategoryIds, updatedAt, _dirty',
+    attempts: 'id, questionId, subjectId, *subcategoryIds, at, updatedAt, _dirty',
+    settings: 'id, _dirty',
+  })
+  .upgrade(async (tx) => {
+    for (const t of SYNCED_TABLES) await tx.table(t).toCollection().modify({ _dirty: 1 })
+  })
+
+/** Transactions marked like this are applying data from the cloud, so their writes aren't re-uploaded. */
+export const REMOTE = Symbol('remote')
+type MaybeRemote = { [REMOTE]?: boolean }
+
+let onLocalChange = () => {}
+export const setLocalChangeListener = (fn: () => void) => {
+  onLocalChange = fn
+}
+
+for (const t of SYNCED_TABLES) {
+  db.table(t).hook('creating', function (_key, obj, tx) {
+    if ((tx as MaybeRemote)[REMOTE]) return
+    obj._dirty = 1
+    setTimeout(onLocalChange)
+  })
+  db.table(t).hook('updating', function (mods, _key, _obj, tx) {
+    if ((tx as MaybeRemote)[REMOTE] || '_dirty' in (mods as object)) return
+    setTimeout(onLocalChange)
+    return { _dirty: 1 }
+  })
+}
 
 export const uid = () => crypto.randomUUID()
 

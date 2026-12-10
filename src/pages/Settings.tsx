@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { DEFAULT_SETTINGS, getSettings, saveSettings } from '../db'
 import { frequencyFactor } from '../lib/weighting'
+import { SyncCard } from '../components/SyncCard'
 
 export function Settings() {
   const s = useLiveQuery(getSettings, [])
@@ -19,6 +20,7 @@ export function Settings() {
   return (
     <div className="stack narrow">
       <h1>Settings</h1>
+      <SyncCard />
       <div className="card stack">
         <h2>How often topics come back</h2>
         <Slider

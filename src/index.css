@@ -291,3 +291,18 @@ button.big { padding: 12px 20px; font-size: 1.05rem; }
   .subject-row .dot { display: none; }
   .streak-num span { font-size: 0.9rem; }
 }
+
+/* ---------- Sync ---------- */
+.nav .nav-sync { margin-left: auto; padding: 4px 8px; }
+.sync-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--muted); }
+.sync-dot { width: 8px; height: 8px; border-radius: 50%; background: #9ca3af; flex: none; }
+.sync-synced .sync-dot { background: var(--s); }
+.sync-syncing .sync-dot { background: var(--accent); animation: pulse 1s infinite alternate; }
+.sync-offline .sync-dot { background: #f59e0b; }
+.sync-error .sync-dot { background: var(--danger); }
+@keyframes pulse { to { opacity: 0.3; } }
+@media (max-width: 700px) {
+  .nav .nav-sync { position: fixed; top: calc(8px + env(safe-area-inset-top)); right: 10px; flex: none; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+  .nav .nav-sync:empty { display: none; }
+}
+.route-practice .nav-sync { display: none; }
