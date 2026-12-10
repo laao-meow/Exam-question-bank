@@ -29,7 +29,9 @@ create policy "own records" on public.records for all to authenticated
   with check (user_id = (select auth.uid()));
 
 -- Keep the newest change: ignore an update that is older than what's stored.
-create or replace function public.records_before_write() returns trigger
+drop trigger if exists records_before_write on public.records;
+drop function if exists public.records_before_write();
+create function public.records_before_write() returns trigger
 language plpgsql set search_path = '' as $$
 begin
   if tg_op = 'UPDATE' and new.updated_at < old.updated_at then
@@ -39,7 +41,6 @@ begin
   return new;
 end
 $$;
-drop trigger if exists records_before_write on public.records;
 create trigger records_before_write before insert or update on public.records
   for each row execute function public.records_before_write();
 
