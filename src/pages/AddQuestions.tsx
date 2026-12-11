@@ -162,6 +162,11 @@ export function AddQuestions() {
   return (
     <div className="add-layout">
       <section className="add-main">
+        <p className="notice small bulk-offer">
+          📦 Got a whole stack of papers? Email me at{' '}
+          <a href="mailto:514support@gmail.com?subject=514%20bulk%20questions">514support@gmail.com</a>{' '}
+          and I’ll happily add them for you in bulk, so you don’t have to crop them one question at a time.
+        </p>
         <AddToolbar
           mode={mode}
           onMode={setMode}
