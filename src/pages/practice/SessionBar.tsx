@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { clock, plural } from '../../lib/format'
 
 /** The sticky bar at the top of a question: name, marks or type, timer and Pause / End. */
-export function SessionBar({ label, detail, marks, timed, exam, allowed, elapsed, paused, showPause, onPause, onResume, onEnd }: {
+export function SessionBar({ label, detail, marks, timed, exam, allowed, elapsed, paused, showPause, onPause, onResume, onEnd, endLabel = 'End' }: {
   label: string
   /** Topics, shown once the answer is revealed ('' before then). */
   detail: string
@@ -17,6 +17,7 @@ export function SessionBar({ label, detail, marks, timed, exam, allowed, elapsed
   onPause: () => void
   onResume: () => void
   onEnd: () => void
+  endLabel?: string
 }) {
   const remaining = allowed - elapsed
   const over = timed && remaining < 0
@@ -57,7 +58,7 @@ export function SessionBar({ label, detail, marks, timed, exam, allowed, elapsed
             ? <button className="primary" onClick={onResume}>▶ Resume</button>
             : <button onClick={onPause}>❚❚ Pause</button>
         )}
-        <button className="ghost" onClick={onEnd}>End</button>
+        <button className={endLabel === 'End' ? 'ghost' : 'primary'} onClick={onEnd}>{endLabel}</button>
       </div>
       {timed && <div className={`timer-bar ${over ? 'over' : ''}`}><span style={{ width: `${progress * 100}%` }} /></div>}
     </div>

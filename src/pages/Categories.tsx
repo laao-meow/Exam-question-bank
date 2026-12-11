@@ -10,6 +10,9 @@ import { SUBJECT_COLORS, addSubcategory, addSubject, countQuestions, db, live, u
 export function Categories() {
   const [bulk, setBulk] = useState(false)
   const [importing, setImporting] = useState(false)
+  // Subjects start collapsed each visit; tap a name to open it.
+  const [open, setOpen] = useState<Set<string>>(new Set())
+  const toggle = (id: string) => setOpen((cur) => { const next = new Set(cur); if (next.has(id)) next.delete(id); else next.add(id); return next })
   const subjects = useLiveQuery(async () => live(await db.subjects.toArray()).sort(byName), [])
   const subcats = useLiveQuery(async () => live(await db.subcategories.toArray()).sort(bySpecOrder), []) ?? []
   const counts = useLiveQuery(async () => {
@@ -60,12 +63,18 @@ export function Categories() {
       {bulk && <BulkAddSubcats onClose={() => setBulk(false)} />}
       {importing && <ImportPack onClose={() => setImporting(false)} />}
       {subjects && !subjects.length && <div className="card empty"><p>Create a subject (e.g. Physics), then add subcategories inside it (e.g. Electricity).</p></div>}
-      {subjects?.map((s) => (
-        <div key={s.id} className="card subject-card" style={{ '--c': s.color } as React.CSSProperties}>
+      {subjects?.map((s) => {
+        const mine = subcats.filter((c) => c.subjectId === s.id)
+        const isOpen = open.has(s.id)
+        return (
+        <div key={s.id} className={`card subject-card ${isOpen ? 'open' : 'collapsed'}`} style={{ '--c': s.color } as React.CSSProperties}>
           <div className="row-buttons">
-            <span className="dot" />
-            <h2>{s.name}</h2>
-            <span className="muted small">{counts.get(s.id) ?? 0} questions</span>
+            <button className="subject-toggle" aria-expanded={isOpen} onClick={() => toggle(s.id)}>
+              <span className="caret" aria-hidden>{isOpen ? '▾' : '▸'}</span>
+              <span className="dot" />
+              <h2>{s.name}</h2>
+              <span className="muted small">{counts.get(s.id) ?? 0} questions · {mine.length} subcategories</span>
+            </button>
             <span className="spacer" />
             <select
               aria-label="Colour"
@@ -79,8 +88,9 @@ export function Categories() {
             <button className="ghost small" onClick={() => rename('subjects', s.id, s.name)}>Rename</button>
             <button className="ghost small danger" onClick={() => removeSubject(s)}>Delete</button>
           </div>
+          {isOpen && <>
           <ul className="subcats">
-            {subcats.filter((c) => c.subjectId === s.id).map((c) => (
+            {mine.map((c) => (
               <li key={c.id}>
                 <span>{c.name}</span>
                 <span className="muted small">{counts.get(c.id) ?? 0}</span>
@@ -94,8 +104,10 @@ export function Categories() {
             const name = prompt(`New subcategory in ${s.name}`)?.trim()
             if (name) await addSubcategory(s.id, name)
           }}>+ Add subcategory</button>
+          </>}
         </div>
-      ))}
+        )
+      })}
     </div>
   )
 }

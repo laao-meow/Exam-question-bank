@@ -60,7 +60,7 @@ export function Pie({ slices, size = 160, center, sub, label }: {
             d={d}
             fill={s.color}
             fillRule="evenodd"
-            stroke="#fff"
+            style={{ stroke: 'var(--card)' }}
             strokeWidth={2}
             strokeLinejoin="round"
             opacity={hover && hover !== s.key ? 0.45 : 1}

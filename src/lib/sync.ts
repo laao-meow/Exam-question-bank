@@ -67,6 +67,8 @@ export interface SyncStatus {
   error?: string
   /** Images still downloading/uploading. */
   pendingImages?: number
+  /** The cloud database is older than the app: Calendar events / reviews can't sync until the SQL update is run. */
+  needsSqlUpdate?: boolean
 }
 
 let status: SyncStatus = { state: 'off', lastSynced: Number(localStorage.getItem('qb.lastSynced')) || undefined }
@@ -134,7 +136,7 @@ async function syncOnce() {
     await pull(remote)
     const now = Date.now()
     localStorage.setItem('qb.lastSynced', String(now))
-    setStatus({ state: 'synced', lastSynced: now })
+    setStatus({ state: 'synced', lastSynced: now, needsSqlUpdate: status.needsSqlUpdate && (await anyDirty(NEWER_KINDS)) })
     void fetchMissingImages(remote)
   } catch (e) {
     const msg = (e as Error).message ?? String(e)
@@ -142,27 +144,45 @@ async function syncOnce() {
   }
 }
 
+async function anyDirty(kinds: SyncedTable[]) {
+  for (const k of kinds) if (await db.table(k).where('_dirty').equals(1).count()) return true
+  return false
+}
+
 async function push(remote: Remote) {
   // Images first, so a question never arrives on another device before its pictures.
   await uploadImages(remote)
   for (const kind of SYNCED_TABLES) {
-    const dirty = await db.table(kind).where('_dirty').equals(1).toArray()
-    for (let i = 0; i < dirty.length; i += 200) {
-      const batch = dirty.slice(i, i + 200)
-      await remote.push(batch.map((r) => {
-        const { _dirty, ...data } = r
-        void _dirty
-        return { kind, id: r.id, data, updated_at: r.updatedAt ?? 0, deleted: !!r.deleted }
-      }))
-      // Mark uploaded, unless it was edited again while uploading.
-      await db.transaction('rw', db.table(kind), async (tx) => {
-        ;(tx as unknown as Record<symbol, boolean>)[REMOTE] = true
-        for (const r of batch) {
-          const cur = await db.table(kind).get(r.id)
-          if (cur && cur.updatedAt === r.updatedAt) await db.table(kind).update(r.id, { _dirty: 0 })
-        }
-      })
+    try {
+      await pushTable(remote, kind)
+    } catch (e) {
+      // Databases set up before Calendar / Spaced repetition existed refuse these kinds until the SQL update is run.
+      // Keep everything else syncing meanwhile.
+      if (!NEWER_KINDS.includes(kind)) throw e
+      setStatus({ needsSqlUpdate: true })
     }
+  }
+}
+
+const NEWER_KINDS: SyncedTable[] = ['events', 'reviews']
+
+async function pushTable(remote: Remote, kind: SyncedTable) {
+  const dirty = await db.table(kind).where('_dirty').equals(1).toArray()
+  for (let i = 0; i < dirty.length; i += 200) {
+    const batch = dirty.slice(i, i + 200)
+    await remote.push(batch.map((r) => {
+      const { _dirty, ...data } = r
+      void _dirty
+      return { kind, id: r.id, data, updated_at: r.updatedAt ?? 0, deleted: !!r.deleted }
+    }))
+    // Mark uploaded, unless it was edited again while uploading.
+    await db.transaction('rw', db.table(kind), async (tx) => {
+      ;(tx as unknown as Record<symbol, boolean>)[REMOTE] = true
+      for (const r of batch) {
+        const cur = await db.table(kind).get(r.id)
+        if (cur && cur.updatedAt === r.updatedAt) await db.table(kind).update(r.id, { _dirty: 0 })
+      }
+    })
   }
 }
 

@@ -6,7 +6,7 @@ create sequence if not exists public.records_seq;
 
 create table if not exists public.records (
   user_id    uuid    not null default auth.uid() references auth.users (id) on delete cascade,
-  kind       text    not null check (kind in ('subjects', 'subcategories', 'questions', 'attempts', 'settings')),
+  kind       text    not null check (kind in ('subjects', 'subcategories', 'questions', 'attempts', 'settings', 'events', 'reviews')),
   id         text    not null,
   data       jsonb   not null,
   -- When the record was last changed on a device (ms since 1970). The newest change wins.
@@ -16,6 +16,9 @@ create table if not exists public.records (
   seq        bigint  not null default nextval('public.records_seq'),
   primary key (user_id, kind, id)
 );
+-- Databases made before Calendar / Spaced repetition: allow the newer kinds too.
+alter table public.records drop constraint if exists records_kind_check;
+alter table public.records add constraint records_kind_check check (kind in ('subjects', 'subcategories', 'questions', 'attempts', 'settings', 'events', 'reviews'));
 create index if not exists records_user_seq on public.records (user_id, seq);
 
 grant select, insert, update, delete on public.records to authenticated;

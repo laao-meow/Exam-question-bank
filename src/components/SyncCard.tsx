@@ -3,7 +3,24 @@ import { configFromBuild, getCloudConfig, normaliseUrl, setCloudConfig, supabase
 import { resetSyncCursor, syncNow, useSyncStatus } from '../lib/sync'
 import { SyncBadge } from './SyncBadge'
 
+const SQL_UPDATE = `alter table public.records drop constraint if exists records_kind_check;
+alter table public.records add constraint records_kind_check check (kind in ('subjects', 'subcategories', 'questions', 'attempts', 'settings', 'events', 'reviews'));`
+
+/** Shown when the cloud database was set up before Calendar / Spaced repetition existed. */
+function SqlUpdateNote() {
+  const [copied, setCopied] = useState(false)
+  return (
+    <div className="notice stack tight">
+      <strong>One-off update needed for Calendar and Spaced repetition to sync</strong>
+      <p className="small">Everything else syncs as normal. To fix it: open supabase.com → your project → <b>SQL Editor</b> → <b>New query</b>, paste the two lines below, press <b>Run</b>, then come back and tap <b>Sync now</b>.</p>
+      <pre className="sql">{SQL_UPDATE}</pre>
+      <button className="small" onClick={() => navigator.clipboard.writeText(SQL_UPDATE).then(() => setCopied(true))}>{copied ? '✓ Copied' : 'Copy the two lines'}</button>
+    </div>
+  )
+}
+
 export function SyncCard() {
+  const status = useSyncStatus()
   const [cfg, setCfg] = useState(getCloudConfig)
   const [email, setEmail] = useState<string>()
   const [checked, setChecked] = useState(false)
@@ -22,6 +39,7 @@ export function SyncCard() {
   return (
     <div className="card stack">
       <h2>Sync between devices</h2>
+      {status.needsSqlUpdate && <SqlUpdateNote />}
       {!cfg ? (
         <ConnectForm onDone={() => setCfg(getCloudConfig())} />
       ) : !checked ? null : email ? (

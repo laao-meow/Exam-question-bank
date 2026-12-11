@@ -1,7 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { useState } from 'react'
+import { Segmented } from '../components/Segmented'
+import { getTheme, setTheme, type ThemeChoice } from '../lib/theme'
 import { DEFAULT_SETTINGS, getSettings, saveSettings } from '../db'
 import { frequencyFactor } from '../lib/weighting'
 import { AiSettingsCard } from '../components/AiSettingsCard'
+import { GoogleCard } from '../components/GoogleCard'
 import { SyncCard } from '../components/SyncCard'
 import { Switch } from '../components/Switch'
 
@@ -22,8 +26,10 @@ export function Settings() {
   return (
     <div className="stack narrow">
       <h1>Settings</h1>
+      <AppearanceCard />
       <SyncCard />
       <AiSettingsCard />
+      <GoogleCard />
       <div className="card stack tight">
         <h2>Google Drive</h2>
         <Switch label="Upload mistakes to Google Drive" checked={settings.driveUpload !== false} onChange={(on) => saveSettings({ driveUpload: on })} />
@@ -69,6 +75,22 @@ export function Settings() {
         </div>
         <button className="ghost" onClick={() => saveSettings(DEFAULT_SETTINGS)}>Reset to defaults</button>
       </div>
+    </div>
+  )
+}
+
+function AppearanceCard() {
+  const [theme, set] = useState<ThemeChoice>(getTheme)
+  return (
+    <div className="card stack tight">
+      <h2>Appearance</h2>
+      <Segmented<ThemeChoice>
+        label="Appearance"
+        value={theme}
+        onChange={(t) => { setTheme(t); set(t) }}
+        options={[{ id: 'light', label: '☀ Light' }, { id: 'dark', label: '☾ Dark' }, { id: 'system', label: 'Match system' }]}
+      />
+      <p className="muted small">“Match system” follows your phone or computer’s own light/dark setting. Saved on this device only.</p>
     </div>
   )
 }

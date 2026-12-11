@@ -99,12 +99,53 @@ export interface SettingsRow {
   halfLifeDays: number
   /** Copy mistakes to Google Drive (missing = on). */
   driveUpload?: boolean
+  /** Spaced repetition: a review scoring under this % steps back to the previous, shorter gap (missing = 50). */
+  reviewPassPct?: number
+  /** Google OAuth client ID (from the user's Google Cloud project) for Calendar and Drive. */
+  googleClientId?: string
+  /** Google calendars shown on the Calendar tab (ids; missing = just the main one). */
+  googleCalendars?: string[]
 }
 
 export const DEFAULT_SETTINGS: Omit<SettingsRow, 'id' | 'updatedAt'> = {
   marksWeight: 1,
   timeWeight: 1,
   halfLifeDays: 14,
+}
+
+/** An event on the Calendar tab: added in the app or copied from Google Calendar (two-way). */
+export interface CalEvent extends Base {
+  title: string
+  allDay: boolean
+  /** ms since epoch. All-day events: local midnight of the first day; `end` = midnight after the last day. */
+  start: number
+  end: number
+  notes: string
+  /** Google event colour id '1'..'11', or '' for the default (subject colour). */
+  color: string
+  subjectId?: string
+  subcategoryIds?: string[]
+  /** Spaced repetition lines the app adds under the event (not typed by the user). */
+  srNote?: string
+  /** The Google Calendar copy, once there is one. `updated` is Google's last-change time, to spot changes made there. */
+  google?: { calendarId: string; eventId: string; updated: string }
+  /** 1 = changed in the app and not yet sent to Google Calendar. */
+  gDirty?: 0 | 1
+}
+
+/** A topic on spaced repetition. */
+export interface Review extends Base {
+  subjectId: string
+  subcategoryId: string
+  /** Which gap (index into REVIEW_GAPS in lib/reviews.ts) leads up to `due`. */
+  step: number
+  /** Local midnight of the day the next review is due. */
+  due: number
+  /** Optional last day (local midnight); no reviews are scheduled after it. */
+  stopOn?: number
+  /** 1 = past its stop date, no more reviews. */
+  finished?: 0 | 1
+  history: { at: number; step: number; /** 0..1, or missing when just ticked off. */ score?: number }[]
 }
 
 export interface StoredBlob {
@@ -124,6 +165,8 @@ export const db = new Dexie('question-bank') as Dexie & {
   sources: EntityTable<SourceDoc, 'id'>
   blobs: EntityTable<StoredBlob, 'id'>
   settings: EntityTable<SettingsRow, 'id'>
+  events: EntityTable<CalEvent, 'id'>
+  reviews: EntityTable<Review, 'id'>
 }
 
 db.version(1).stores({
@@ -152,7 +195,7 @@ db.version(2)
   })
 
 // v3: track which records still need uploading.
-export const SYNCED_TABLES = ['subjects', 'subcategories', 'questions', 'attempts', 'settings'] as const
+export const SYNCED_TABLES = ['subjects', 'subcategories', 'questions', 'attempts', 'settings', 'events', 'reviews'] as const
 export type SyncedTable = (typeof SYNCED_TABLES)[number]
 
 db.version(3)
@@ -166,6 +209,12 @@ db.version(3)
   .upgrade(async (tx) => {
     for (const t of SYNCED_TABLES) await tx.table(t).toCollection().modify({ _dirty: 1 })
   })
+
+// v4: Calendar events and spaced repetition reviews.
+db.version(4).stores({
+  events: 'id, start, updatedAt, _dirty, gDirty',
+  reviews: 'id, subjectId, subcategoryId, due, updatedAt, _dirty',
+})
 
 /** Transactions marked like this are applying data from the cloud, so their writes aren't re-uploaded. */
 export const REMOTE = Symbol('remote')

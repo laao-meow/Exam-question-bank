@@ -4,13 +4,15 @@ import { addSubcategory, addSubject, db, live } from '../db'
 import { byName } from './CategoryPicker'
 
 /** A subject dropdown plus toggleable chips for any number of its subcategories. */
-export function MultiCategoryPicker({ subjectId, subcategoryIds, onChange, allowCreate = true, emptyHint }: {
+export function MultiCategoryPicker({ subjectId, subcategoryIds, onChange, allowCreate = true, emptyHint, optional }: {
   subjectId: string
   subcategoryIds: string[]
   onChange: (subjectId: string, subcategoryIds: string[]) => void
   allowCreate?: boolean
   /** Shown when no subcategory is selected. */
   emptyHint?: string
+  /** No subject is fine (e.g. calendar events): the empty choice reads "None". */
+  optional?: boolean
 }) {
   const subjects = useLiveQuery(async () => live(await db.subjects.toArray()).sort(byName), []) ?? []
   const subcats = useLiveQuery(
@@ -37,9 +39,9 @@ export function MultiCategoryPicker({ subjectId, subcategoryIds, onChange, allow
   return (
     <div className="stack tight">
       <label>
-        <span>Subject</span>
+        <span>Subject{optional ? ' (optional)' : ''}</span>
         <select value={subjectId} onChange={(e) => pickSubject(e.target.value)}>
-          <option value="">Choose…</option>
+          <option value="">{optional ? 'None' : 'Choose…'}</option>
           {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           {allowCreate && <option value="__new">+ New subject…</option>}
         </select>

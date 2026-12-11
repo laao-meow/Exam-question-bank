@@ -1,6 +1,11 @@
 import { SyncBadge } from './components/SyncBadge'
 import { AddQuestions } from './pages/AddQuestions'
+import { useEffect } from 'react'
+import { Calendar } from './pages/Calendar'
 import { Categories } from './pages/Categories'
+import { Reviews } from './pages/Reviews'
+import { reconcileReviewNotes } from './lib/reviews'
+import { scheduleGoogleSync } from './lib/google'
 import { Home } from './pages/Home'
 import { Library } from './pages/Library'
 import { Practice } from './pages/Practice'
@@ -12,15 +17,24 @@ import { useRoute, type Route } from './lib/router'
 const NAV: { route: Route; label: string; icon: string; wide?: boolean }[] = [
   { route: 'home', label: 'Home', icon: '⌂' },
   { route: 'practice', label: 'Practice', icon: '▶' },
+  { route: 'calendar', label: 'Calendar', icon: '▦' },
+  { route: 'review', label: 'Review', icon: '↻' },
   { route: 'library', label: 'Library', icon: '▤' },
-  { route: 'stats', label: 'Stats', icon: '%' },
-  { route: 'add', label: 'Add', icon: '＋' },
+  { route: 'stats', label: 'Stats', icon: '%', wide: true },
+  { route: 'add', label: 'Add', icon: '＋', wide: true },
   { route: 'categories', label: 'Subjects', icon: '◫', wide: true },
   { route: 'settings', label: 'Settings', icon: '⚙', wide: true },
 ]
 
 export default function App() {
   const route = useRoute()
+  // Move spaced repetition notes onto the right calendar events (e.g. when a new day starts), then tell Google.
+  useEffect(() => {
+    const run = () => void reconcileReviewNotes().then((n) => n && scheduleGoogleSync())
+    run()
+    const t = setInterval(run, 15 * 60_000)
+    return () => clearInterval(t)
+  }, [])
   return (
     <div className={`app route-${route}`}>
       <nav className="nav">
@@ -41,6 +55,8 @@ export default function App() {
         {route === 'stats' && <Stats />}
         {route === 'add' && <AddQuestions />}
         {route === 'categories' && <Categories />}
+        {route === 'calendar' && <Calendar />}
+        {route === 'review' && <Reviews />}
       </main>
     </div>
   )

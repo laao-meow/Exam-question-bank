@@ -32,6 +32,8 @@ export interface Active {
   totals: SessionTotals
   /** Counts questions shown, so the writing area starts fresh even if the same question comes again. */
   seq?: number
+  /** A spaced repetition review (review id): ending the session records the review with the session's score. */
+  review?: string
 }
 
 const KEY = 'qb.activeSession'

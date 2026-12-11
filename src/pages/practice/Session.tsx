@@ -17,6 +17,10 @@ export function Session({ active, setActive, onEnd }: {
   setActive: (active: Active) => void
   onEnd: (totals: SessionTotals) => void
 }) {
+  const reviewTopic = useLiveQuery(async () => {
+    const r = active.review ? await db.reviews.get(active.review) : undefined
+    return r && (await db.subcategories.get(r.subcategoryId))?.name
+  }, [active.review])
   const question = useLiveQuery(() => db.questions.get(active.questionId), [active.questionId])
   const subcats = useLiveQuery(() => db.subcategories.toArray(), []) ?? []
   const [, rerender] = useState(0)
@@ -116,8 +120,10 @@ export function Session({ active, setActive, onEnd }: {
         onPause={pause}
         onResume={resume}
         onEnd={end}
+        endLabel={active.review ? 'Finish review' : 'End'}
       />
 
+      {reviewTopic && <p className="notice small">🔁 Spaced repetition review: {reviewTopic}. Keep going as long as you like, then tap “Finish review”.</p>}
       <div className={`card question-body ${paused ? 'blurred' : ''}`}>
         <Scratchpad
           key={active.seq ?? 0}
