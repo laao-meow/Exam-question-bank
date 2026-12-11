@@ -322,11 +322,11 @@ function toGoogle(e: CalEvent) {
     colorId: e.color || null,
     start: when(e.start),
     end: when(e.end),
-    extendedProperties: { private: { qbId: e.id, qbSubject: e.subjectId ?? '', qbTopics: (e.subcategoryIds ?? []).join(','), qbImportant: e.important ? '1' : '0' } },
+    extendedProperties: { private: { qbId: e.id, qbSubject: e.subjectId ?? '', qbTopics: (e.subcategoryIds ?? []).join(','), qbImportant: e.important ? '1' : '0', qbExam: e.exam ? '1' : '0' } },
   }
 }
 
-function fromGoogle(g: GEvent): Pick<CalEvent, 'title' | 'allDay' | 'start' | 'end' | 'notes' | 'color' | 'subjectId' | 'subcategoryIds' | 'srNote' | 'important'> {
+function fromGoogle(g: GEvent): Pick<CalEvent, 'title' | 'allDay' | 'start' | 'end' | 'notes' | 'color' | 'subjectId' | 'subcategoryIds' | 'srNote' | 'important' | 'exam'> {
   const allDay = !!g.start?.date
   const start = allDay ? parseDate(g.start!.date!) : Date.parse(g.start?.dateTime ?? '')
   const end = allDay ? parseDate(g.end?.date ?? g.start!.date!) : Date.parse(g.end?.dateTime ?? g.start?.dateTime ?? '')
@@ -345,6 +345,7 @@ function fromGoogle(g: GEvent): Pick<CalEvent, 'title' | 'allDay' | 'start' | 'e
     srNote: cut >= 0 ? desc.slice(cut + SR_MARK.length) : undefined,
     // Events the app never changed have no star setting in Google: keep the app's own.
     ...(p.qbImportant !== undefined ? { important: p.qbImportant === '1' } : {}),
+    ...(p.qbExam !== undefined ? { exam: p.qbExam === '1' } : {}),
   }
 }
 

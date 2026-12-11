@@ -105,6 +105,8 @@ export interface SettingsRow {
   googleClientId?: string
   /** Google calendars shown on the Calendar tab (ids; missing = just the main one). */
   googleCalendars?: string[]
+  /** Names of the to-do lists on Home, in order (missing = Study, Life). */
+  todoLists?: string[]
 }
 
 export const DEFAULT_SETTINGS: Omit<SettingsRow, 'id' | 'updatedAt'> = {
@@ -127,6 +129,8 @@ export interface CalEvent extends Base {
   subcategoryIds?: string[]
   /** Starred as important: only these show in the month grid (the day view shows everything). */
   important?: boolean
+  /** An exam: counted down on Home (and shown in the month grid like starred events). */
+  exam?: boolean
   /** Spaced repetition lines the app adds under the event (not typed by the user). */
   srNote?: string
   /** The Google Calendar copy, once there is one. `updated` is Google's last-change time, to spot changes made there. */
@@ -182,6 +186,16 @@ export interface CardReview extends Base {
   at: number
 }
 
+/** A task on one of the to-do lists on Home. */
+export interface Todo extends Base {
+  /** Name of its list (see `SettingsRow.todoLists`). */
+  list: string
+  text: string
+  /** Optional due day: 'YYYY-MM-DD'. */
+  due?: string
+  done: boolean
+}
+
 export interface StoredBlob {
   id: string
   blob: Blob
@@ -203,6 +217,7 @@ export const db = new Dexie('question-bank') as Dexie & {
   reviews: EntityTable<Review, 'id'>
   cards: EntityTable<Card, 'id'>
   cardReviews: EntityTable<CardReview, 'id'>
+  todos: EntityTable<Todo, 'id'>
 }
 
 db.version(1).stores({
@@ -231,7 +246,7 @@ db.version(2)
   })
 
 // v3: track which records still need uploading.
-export const SYNCED_TABLES = ['subjects', 'subcategories', 'questions', 'attempts', 'settings', 'events', 'reviews', 'cards', 'cardReviews'] as const
+export const SYNCED_TABLES = ['subjects', 'subcategories', 'questions', 'attempts', 'settings', 'events', 'reviews', 'cards', 'cardReviews', 'todos'] as const
 export type SyncedTable = (typeof SYNCED_TABLES)[number]
 
 db.version(3)
@@ -256,6 +271,11 @@ db.version(4).stores({
 db.version(5).stores({
   cards: 'id, subjectId, due, updatedAt, _dirty',
   cardReviews: 'id, cardId, subjectId, at, updatedAt, _dirty',
+})
+
+// v6: to-do lists on Home.
+db.version(6).stores({
+  todos: 'id, list, updatedAt, _dirty',
 })
 
 /** Transactions marked like this are applying data from the cloud, so their writes aren't re-uploaded. */

@@ -10,7 +10,7 @@ import { Switch } from './Switch'
 export type NewEvent = Pick<CalEvent, 'start' | 'end' | 'allDay'>
 
 /** Add or edit a calendar event: title, times, star, colour, subject and topics, notes. */
-export function EventEditor({ event, draft, onClose }: { event?: CalEvent; draft?: NewEvent; onClose: () => void }) {
+export function EventEditor({ event, draft, onClose }: { event?: CalEvent; draft?: NewEvent & { exam?: boolean }; onClose: () => void }) {
   const base = event ?? { title: '', notes: '', color: '', ...draft! }
   const [title, setTitle] = useState(base.title)
   const [allDay, setAllDay] = useState(base.allDay)
@@ -24,6 +24,7 @@ export function EventEditor({ event, draft, onClose }: { event?: CalEvent; draft
   const [topics, setTopics] = useState(event?.subcategoryIds ?? [])
   const [notes, setNotes] = useState(base.notes)
   const [important, setImportant] = useState(!!event?.important)
+  const [exam, setExam] = useState(!!(event?.exam ?? draft?.exam))
   const [error, setError] = useState<string>()
 
   const save = async () => {
@@ -32,7 +33,7 @@ export function EventEditor({ event, draft, onClose }: { event?: CalEvent; draft
     if (!startDate || !endDate) return setError('Choose a date.')
     if (end <= start) return setError(allDay ? 'The last day can’t be before the first day.' : 'The end must be after the start.')
     const fields = {
-      title: title.trim() || '(No title)', allDay, start, end, notes, color, important,
+      title: title.trim() || '(No title)', allDay, start, end, notes, color, important, exam,
       subjectId: subjectId || undefined, subcategoryIds: subjectId ? topics : undefined,
     }
     if (event) await db.events.update(event.id, { ...fields, gDirty: 1, updatedAt: Date.now() })
@@ -55,6 +56,7 @@ export function EventEditor({ event, draft, onClose }: { event?: CalEvent; draft
         <label><span>Title</span><input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Maths revision" autoFocus={!event} /></label>
         <Switch label="All day" checked={allDay} onChange={setAllDay} />
         <Switch label="Important ⭐ (shows in the month view)" checked={important} onChange={setImportant} />
+        <Switch label="Exam (counts down on Home)" checked={exam} onChange={setExam} />
         <div className="field-pair">
           <label><span>{allDay ? 'First day' : 'Starts'}</span>
             <input type="date" value={startDate} onChange={(e) => {

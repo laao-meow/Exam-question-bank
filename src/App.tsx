@@ -10,6 +10,7 @@ import { reconcileReviewNotes } from './lib/reviews'
 import { checkGoogleHelper, scheduleGoogleSync } from './lib/google'
 import { uploadMistakes } from './lib/drive'
 import { Home } from './pages/Home'
+import { BrainPage } from './pages/BrainPage'
 import { Library } from './pages/Library'
 import { Practice } from './pages/Practice'
 import { Settings } from './pages/Settings'
@@ -21,6 +22,7 @@ type Tab = { route: Route; label: string; icon: string; children?: { route: Rout
 /** The tabs in the ☰ menu. A tab with children shows them as a row of smaller tabs at the top of its pages. */
 const TABS: Tab[] = [
   { route: 'home', label: 'Home', icon: '⌂' },
+  { route: 'brain', label: 'Brain', icon: '✺' },
   { route: 'calendar', label: 'Calendar', icon: '▦', children: [{ route: 'calendar', label: 'Calendar' }, { route: 'review', label: 'Spaced repetition' }] },
   {
     route: 'practice', label: 'Exam questions', icon: '▶',
@@ -87,6 +89,7 @@ export default function App() {
           </div>
         )}
         {route === 'home' && <Home />}
+        {route === 'brain' && <BrainPage />}
         {route === 'practice' && <Practice />}
         {route === 'library' && <Library />}
         {route === 'settings' && <Settings />}

@@ -3,20 +3,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { EventEditor, type NewEvent } from '../components/EventEditor'
 import { db, live, type CalEvent, type Subject } from '../db'
 import { addDays, dayLabel, startOfDay, timeLabel, today, useNow } from '../lib/dates'
-import { EVENT_COLORS, connectGoogle, prepareGoogle, syncGoogle, useGoogleStatus } from '../lib/google'
-import { toggleImportant } from '../lib/events'
+import { connectGoogle, prepareGoogle, syncGoogle, useGoogleStatus } from '../lib/google'
+import { covers, eventColor, toggleImportant } from '../lib/events'
 import { go } from '../lib/router'
 
 const HOUR_PX = 48
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-
-/** The colour an event is drawn in: its own colour, else its subject's, else the app's blue. */
-function eventColor(e: CalEvent, subjects: Map<string, Subject>) {
-  return EVENT_COLORS[e.color]?.[1] ?? (e.subjectId && subjects.get(e.subjectId)?.color) ?? '#2563eb'
-}
-
-/** Whether an event covers any part of the day starting at `day`. */
-const covers = (e: CalEvent, day: number) => e.start < addDays(day, 1) && e.end > day
 
 /** Month view; tapping a day opens it hour by hour. Events come from the app and Google Calendar (two-way). */
 export function Calendar() {
@@ -65,8 +57,8 @@ export function Calendar() {
       {day
         ? <DayView day={day} events={events.filter((e) => covers(e, day))} subjects={subjects} onOpen={(event) => setEditing({ event })} onNew={newAt} />
         : <>
-            <p className="muted small">Showing ⭐ starred events only. Tap a day to see everything.</p>
-            <MonthGrid month={month} gridStart={gridStart} events={events.filter((e) => e.important)} subjects={subjects} onDay={setDay} />
+            <p className="muted small">Showing ⭐ starred events and exams only. Tap a day to see everything.</p>
+            <MonthGrid month={month} gridStart={gridStart} events={events.filter((e) => e.important || e.exam)} subjects={subjects} onDay={setDay} />
           </>}
       {editing && <EventEditor {...editing} onClose={() => setEditing(undefined)} />}
     </div>
@@ -99,12 +91,14 @@ function GoogleBar({ range }: { range: { from: number; to: number } }) {
   )
 }
 
-function MonthGrid({ month, gridStart, events, subjects, onDay }: {
+export function MonthGrid({ month, gridStart, events, subjects, onDay, selected }: {
   month: number
   gridStart: number
   events: CalEvent[]
   subjects: Map<string, Subject>
   onDay: (day: number) => void
+  /** A day to outline as picked (Home). */
+  selected?: number
 }) {
   const now = today()
   const thisMonth = new Date(month).getMonth()
@@ -117,9 +111,9 @@ function MonthGrid({ month, gridStart, events, subjects, onDay }: {
         return (
           <button
             key={d}
-            className={`month-day ${new Date(d).getMonth() !== thisMonth ? 'other' : ''} ${d === now ? 'today' : ''}`}
+            className={`month-day ${new Date(d).getMonth() !== thisMonth ? 'other' : ''} ${d === now ? 'today' : ''} ${d === selected ? 'picked' : ''} ${list.some((e) => e.exam) ? 'exam-day' : ''}`}
             onClick={() => onDay(d)}
-            aria-label={`${dayLabel(d, { weekday: 'long', day: 'numeric', month: 'long' })}: ${list.length} starred events`}
+            aria-label={`${dayLabel(d, { weekday: 'long', day: 'numeric', month: 'long' })}: ${list.length} ${list.length === 1 ? 'event' : 'events'}`}
           >
             <span className="day-num">{new Date(d).getDate()}</span>
             <span className="day-events">

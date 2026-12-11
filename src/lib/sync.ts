@@ -156,7 +156,7 @@ async function push(remote: Remote) {
     try {
       await pushTable(remote, kind)
     } catch (e) {
-      // Databases set up before Calendar / Spaced repetition / Flashcards existed refuse these kinds until the SQL update is run.
+      // Databases set up before Calendar / Spaced repetition / Flashcards / to-dos existed refuse these kinds until the SQL update is run.
       // Keep everything else syncing meanwhile.
       if (!NEWER_KINDS.includes(kind)) throw e
       setStatus({ needsSqlUpdate: true })
@@ -164,7 +164,7 @@ async function push(remote: Remote) {
   }
 }
 
-const NEWER_KINDS: SyncedTable[] = ['events', 'reviews', 'cards', 'cardReviews']
+const NEWER_KINDS: SyncedTable[] = ['events', 'reviews', 'cards', 'cardReviews', 'todos']
 
 async function pushTable(remote: Remote, kind: SyncedTable) {
   const dirty = await db.table(kind).where('_dirty').equals(1).toArray()

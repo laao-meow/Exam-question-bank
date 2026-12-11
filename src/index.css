@@ -595,3 +595,75 @@ details.card[open] > summary { margin-bottom: 8px; }
 @media (max-width: 600px) { .flash-grade-col { display: none; } }
 .topic-search { display: flex; align-items: center; gap: 4px; }
 .topic-search input { flex: 1; }
+
+/* ---------- Home (dashboard) ---------- */
+.home-head { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.home-grid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+@media (max-width: 860px) { .home-grid { grid-template-columns: minmax(0, 1fr); } .home-grid > .stack { order: -1; } }
+.home-card-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.home-card-head.day-head { margin-top: 6px; }
+.home .month-day { min-height: 64px; }
+.month-day.picked { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.month-day.exam-day { background: color-mix(in srgb, #ffd23f 22%, var(--card)); }
+
+/* Exam countdown: a deep blue band with the next exam's days in yellow, then a card per exam. */
+.exam-hero { --hero: #1f3fd1; background: var(--hero); border-color: var(--hero); color: #fff; padding: 18px; display: flex; flex-direction: column; gap: 16px; min-height: 120px; }
+:root[data-theme='dark'] .exam-hero { --hero: #162a92; }
+.exam-big { all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 2px; }
+.exam-big:focus-visible, .exam-card:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+.exam-lead { font-size: 1.05rem; font-weight: 600; }
+.exam-num { font-size: clamp(3.2rem, 11vw, 5.5rem); line-height: 1; color: #ffd23f; font-variant-numeric: tabular-nums; }
+.exam-unit { font-size: 1.4rem; font-weight: 600; margin-left: 8px; }
+.exam-sub { opacity: 0.85; font-size: 0.92rem; }
+.exam-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.exam-card { flex-direction: column; align-items: stretch; gap: 3px; text-align: left; background: rgba(255,255,255,0.1); border-color: transparent; color: #fff; border-radius: 10px; padding: 10px 12px; }
+.exam-card:hover:not(:disabled) { background: rgba(255,255,255,0.16); border-color: transparent; }
+.exam-card.next { box-shadow: inset 0 0 0 2px #ffd23f; background: rgba(255,210,63,0.16); }
+.exam-card strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.exam-meta { font-size: 0.8rem; opacity: 0.85; }
+.exam-days { font-weight: 700; font-variant-numeric: tabular-nums; }
+.exam-bar { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.22); overflow: hidden; }
+.exam-bar > span { display: block; height: 100%; background: #ffd23f; border-radius: inherit; }
+.exam-new { border: 1px dashed rgba(255,255,255,0.45); background: transparent; justify-content: center; align-items: center; font-weight: 600; }
+.exam-add { background: #ffd23f; border-color: #ffd23f; color: #16181d; font-weight: 600; }
+.exam-tag { margin-left: 6px; font-size: 0.7rem; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: #ffd23f; color: #16181d; vertical-align: middle; }
+
+/* The selected day's plan. */
+.plan-list, .study-list, .todo-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.plan-list li + li, .todo-list li + li { border-top: 1px solid var(--line); }
+.plan-item { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 9px 4px; border-radius: 8px; }
+.plan-item:hover { background: var(--hover); }
+.plan-item:focus-visible { outline: 2px solid var(--accent); }
+.plan-time { width: 150px; flex: none; font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.plan-dot { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.plan-text { display: flex; flex-direction: column; min-width: 0; }
+.plan-text strong { font-weight: 600; }
+.plan-empty { padding: 6px 0; }
+@media (max-width: 500px) { .plan-time { width: 76px; } }
+
+.study-list { gap: 6px; }
+.study-list li { display: flex; align-items: center; gap: 8px; }
+.study-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.study-buttons button { flex: 1 1 auto; }
+
+/* To-do lists. */
+.todo-tabs { align-self: flex-start; max-width: 100%; }
+.todo-form { display: flex; gap: 6px; flex-wrap: wrap; }
+.todo-form input:not([type=date]) { flex: 1 1 160px; min-width: 0; }
+.todo-due-input { width: auto; flex: 0 1 150px; }
+.todo-list li { display: flex; align-items: center; gap: 8px; padding: 4px 0; min-height: 44px; }
+.todo-list input[type=checkbox] { width: 20px; height: 20px; flex: none; accent-color: var(--accent); margin: 0 4px; }
+.todo-text { all: unset; flex: 1; min-width: 0; cursor: text; padding: 8px 0; overflow-wrap: anywhere; }
+.todo-text:focus-visible { outline: 2px solid var(--accent); }
+.todo-list li.done .todo-text { text-decoration: line-through; color: var(--muted); }
+.todo-edit { flex: 1; }
+.todo-x { color: var(--muted); font-size: 1.3rem; width: 40px; flex: none; }
+.todo-x:hover { color: var(--danger); }
+.due-chip { flex: none; font-size: 0.78rem; padding: 2px 8px; border-radius: 999px; background: var(--soft); color: var(--muted); }
+.due-chip.soon { background: color-mix(in srgb, #ffd23f 35%, var(--card)); color: var(--text); }
+.due-chip.late { background: var(--danger); color: #fff; }
+.toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 14px; border-radius: 10px; background: var(--text); color: var(--bg); box-shadow: 0 8px 24px rgba(0,0,0,0.25); max-width: calc(100% - 32px); }
+.toast button { background: transparent; border-color: transparent; color: #ffd23f; font-weight: 600; }
+
+.strava-btn { background: #fc4c02; border-color: #fc4c02; color: #fff; text-decoration: none; font-weight: 600; }
+.strava-btn:hover { background: #e34402; }
