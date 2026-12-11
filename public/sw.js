@@ -3,7 +3,7 @@
 const CACHE = 'qb-v1'
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './manifest.webmanifest', './icon.svg'])))
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './manifest.webmanifest', './favicon-48.png', './icon-192.png'])))
   self.skipWaiting()
 })
 
