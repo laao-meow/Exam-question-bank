@@ -8,9 +8,14 @@ blk = src[src.index("id: '%s'" % C['preset']):]
 blk = blk[blk.index('topics: ['):blk.index(']')]
 topics = re.findall(r"'([^']+)'", blk)
 assert len(topics) == C['ntopics'], len(topics)
+MONTHS = {'June': 0, 'October': 1, 'November': 2}
+def session_parts(s):
+    """'June 2024' -> ('June', '2024'); 'Specimen' -> ('Specimen', '') (sample/specimen papers have no exam date)."""
+    mon, _, yr = s.partition(' ')
+    return mon, yr
 def order(k):
-    s, code = k.split('|'); mon, yr = s.split()
-    return (int(yr), 0 if mon == 'June' else 1, code)
+    s, code = k.split('|'); mon, yr = session_parts(s)
+    return (int(yr) if yr else 0, MONTHS.get(mon, -1), mon, code)
 images, data, questions = [], bytearray(), []
 def add_img(meta):
     b = open(f"{B}/out/{meta['file']}", 'rb').read()
@@ -21,13 +26,14 @@ def img(meta):
     if meta['file'] not in cache: cache[meta['file']] = add_img(meta)
     return cache[meta['file']]
 for k in sorted(r, key=order):
-    s, code = k.split('|'); mon, yr = s.split()
-    sess = f"{'June' if mon == 'June' else 'Nov'} {yr}"
+    s, code = k.split('|'); mon, yr = session_parts(s)
+    sess = f"{mon[:3] if mon in ('November', 'October') else mon} {yr}".strip()
+    when = f"{yr}-{mon[:3].lower()}" if yr else mon.lower()
     for q in r[k]['questions']:
         ms = q['ms_images']
         if len(ms) > 1: ms = [m for m in ms if m['h'] >= 45] or ms
         questions.append(dict(
-            key=f"{C['key_prefix']}:{yr}-{mon[:3].lower()}:{code}:q{q['n']}",
+            key=f"{C['key_prefix']}:{when}:{code}:q{q['n']}",
             label=f"{sess} · {paper_name(code)} · Q{q['n']}",
             marks=q['marks'],
             topics=sorted(topics.index(t) for t in q['tags']),
