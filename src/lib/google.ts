@@ -177,11 +177,11 @@ function toGoogle(e: CalEvent) {
     colorId: e.color || null,
     start: when(e.start),
     end: when(e.end),
-    extendedProperties: { private: { qbId: e.id, qbSubject: e.subjectId ?? '', qbTopics: (e.subcategoryIds ?? []).join(',') } },
+    extendedProperties: { private: { qbId: e.id, qbSubject: e.subjectId ?? '', qbTopics: (e.subcategoryIds ?? []).join(','), qbImportant: e.important ? '1' : '0' } },
   }
 }
 
-function fromGoogle(g: GEvent): Pick<CalEvent, 'title' | 'allDay' | 'start' | 'end' | 'notes' | 'color' | 'subjectId' | 'subcategoryIds' | 'srNote'> {
+function fromGoogle(g: GEvent): Pick<CalEvent, 'title' | 'allDay' | 'start' | 'end' | 'notes' | 'color' | 'subjectId' | 'subcategoryIds' | 'srNote' | 'important'> {
   const allDay = !!g.start?.date
   const start = allDay ? parseDate(g.start!.date!) : Date.parse(g.start?.dateTime ?? '')
   const end = allDay ? parseDate(g.end?.date ?? g.start!.date!) : Date.parse(g.end?.dateTime ?? g.start?.dateTime ?? '')
@@ -198,6 +198,8 @@ function fromGoogle(g: GEvent): Pick<CalEvent, 'title' | 'allDay' | 'start' | 'e
     subjectId: p.qbSubject || undefined,
     subcategoryIds: p.qbTopics ? p.qbTopics.split(',') : undefined,
     srNote: cut >= 0 ? desc.slice(cut + SR_MARK.length) : undefined,
+    // Events the app never changed have no star setting in Google: keep the app's own.
+    ...(p.qbImportant !== undefined ? { important: p.qbImportant === '1' } : {}),
   }
 }
 
@@ -210,7 +212,15 @@ async function pushEvents() {
     if (e.deleted) {
       if (google) await gfetch(`/calendars/${enc(google.calendarId)}/events/${enc(google.eventId)}`, { method: 'DELETE' }, [404, 410])
     } else if (google) {
-      const r = await gfetch<GEvent>(`/calendars/${enc(google.calendarId)}/events/${enc(google.eventId)}`, { method: 'PATCH', body: JSON.stringify(toGoogle(e)) }, [404, 410])
+      let r: GEvent | undefined
+      try {
+        r = await gfetch<GEvent>(`/calendars/${enc(google.calendarId)}/events/${enc(google.eventId)}`, { method: 'PATCH', body: JSON.stringify(toGoogle(e)) }, [404, 410])
+      } catch (err) {
+        // A calendar you can only read (e.g. shared by school): keep the change (such as a star) in the app only.
+        if ((err as { status?: number }).status !== 403 || /rate ?limit|quota/i.test((err as Error).message)) throw err
+        await markSent(e)
+        continue
+      }
       google = r ? { ...google, updated: r.updated } : undefined
       if (!r) { await db.events.update(e.id, { deleted: 1, gDirty: 0, updatedAt: Date.now() }); continue } // deleted in Google meanwhile
     } else {
@@ -225,10 +235,14 @@ async function pushEvents() {
       }
       google = { calendarId: 'primary', eventId, updated: r!.updated }
     }
-    // Done, unless it was edited again while sending.
-    const cur = await db.events.get(e.id)
-    if (cur && cur.updatedAt === e.updatedAt) await db.events.update(e.id, { gDirty: 0, ...(google ? { google } : {}) })
+    await markSent(e, google)
   }
+}
+
+/** Done sending, unless it was edited again meanwhile. */
+async function markSent(e: CalEvent, google?: CalEvent['google']) {
+  const cur = await db.events.get(e.id)
+  if (cur && cur.updatedAt === e.updatedAt) await db.events.update(e.id, { gDirty: 0, ...(google ? { google } : {}) })
 }
 
 /** Copy Google Calendar events between `from` and `to` into the app (new, changed and deleted ones). */

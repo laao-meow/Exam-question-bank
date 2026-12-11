@@ -125,6 +125,8 @@ export interface CalEvent extends Base {
   color: string
   subjectId?: string
   subcategoryIds?: string[]
+  /** Starred as important: only these show in the month grid (the day view shows everything). */
+  important?: boolean
   /** Spaced repetition lines the app adds under the event (not typed by the user). */
   srNote?: string
   /** The Google Calendar copy, once there is one. `updated` is Google's last-change time, to spot changes made there. */

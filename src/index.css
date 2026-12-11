@@ -479,7 +479,12 @@ textarea { font: inherit; font-size: 0.95rem; border: 1px solid var(--line); bor
 .hour-label { display: inline-block; width: var(--label-w, 56px); font-size: 0.72rem; color: var(--muted); padding: 2px 6px; flex: none; }
 .now-line { position: absolute; left: var(--label-w); right: 0; border-top: 2px solid var(--danger); z-index: 2; pointer-events: none; }
 .event-block { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; padding: 4px 6px; border: 0; border-left: 4px solid var(--c); border-radius: 6px; background: color-mix(in srgb, var(--c) 16%, var(--mix-base)); color: var(--text); cursor: pointer; overflow: hidden; font-size: 0.82rem; min-width: 0; }
-.event-block.timed { position: absolute; z-index: 1; }
+.event-wrap { position: relative; display: flex; min-width: 0; }
+.event-wrap.timed { position: absolute; z-index: 1; }
+.event-wrap > .event-block { flex: 1; padding-right: 30px; }
+.event-star { position: absolute; top: 1px; right: 2px; width: 24px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 1rem; line-height: 1; cursor: pointer; }
+.event-star:hover { background: var(--hover); }
+.event-star.on { color: #f2a600; }
 .event-block strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .event-meta { font-size: 0.72rem; color: var(--muted); }
 .event-sr { display: flex; flex-direction: column; font-size: 0.72rem; color: var(--warn-text); }

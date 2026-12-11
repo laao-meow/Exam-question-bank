@@ -4,6 +4,7 @@ import { EventEditor, type NewEvent } from '../components/EventEditor'
 import { db, live, type CalEvent, type Subject } from '../db'
 import { addDays, dayLabel, startOfDay, timeLabel, today, useNow } from '../lib/dates'
 import { EVENT_COLORS, connectGoogle, syncGoogle, useGoogleStatus } from '../lib/google'
+import { toggleImportant } from '../lib/events'
 import { go } from '../lib/router'
 
 const HOUR_PX = 48
@@ -63,7 +64,10 @@ export function Calendar() {
       <GoogleBar range={{ from, to }} />
       {day
         ? <DayView day={day} events={events.filter((e) => covers(e, day))} subjects={subjects} onOpen={(event) => setEditing({ event })} onNew={newAt} />
-        : <MonthGrid month={month} gridStart={gridStart} events={events} subjects={subjects} onDay={setDay} />}
+        : <>
+            <p className="muted small">Showing ⭐ starred events only. Tap a day to see everything.</p>
+            <MonthGrid month={month} gridStart={gridStart} events={events.filter((e) => e.important)} subjects={subjects} onDay={setDay} />
+          </>}
       {editing && <EventEditor {...editing} onClose={() => setEditing(undefined)} />}
     </div>
   )
@@ -113,7 +117,7 @@ function MonthGrid({ month, gridStart, events, subjects, onDay }: {
             key={d}
             className={`month-day ${new Date(d).getMonth() !== thisMonth ? 'other' : ''} ${d === now ? 'today' : ''}`}
             onClick={() => onDay(d)}
-            aria-label={`${dayLabel(d, { weekday: 'long', day: 'numeric', month: 'long' })}: ${list.length} events`}
+            aria-label={`${dayLabel(d, { weekday: 'long', day: 'numeric', month: 'long' })}: ${list.length} starred events`}
           >
             <span className="day-num">{new Date(d).getDate()}</span>
             <span className="day-events">
@@ -205,22 +209,29 @@ function DayView({ day, events, subjects, onOpen, onNew }: {
   )
 }
 
-/** The current time, updated every minute (for the red "now" line). */
+/** One event in the day view (timed ones get a position), with a ☆/⭐ button to star it. */
 function EventBlock({ e, subjects, onOpen, style }: { e: CalEvent; subjects: Map<string, Subject>; onOpen: (e: CalEvent) => void; style?: React.CSSProperties }) {
   const subject = e.subjectId ? subjects.get(e.subjectId)?.name : undefined
   return (
-    <button
-      className={`event-block ${style ? 'timed' : ''}`}
-      style={{ ...style, '--c': eventColor(e, subjects) } as React.CSSProperties}
-      onClick={(ev) => { ev.stopPropagation(); onOpen(e) }}
-    >
-      <strong>{e.title}</strong>
-      <span className="event-meta">
-        {!e.allDay && `${timeLabel(e.start)} – ${timeLabel(e.end)}`}
-        {subject && `${e.allDay ? '' : ' · '}${subject}`}
-      </span>
-      {e.srNote && <span className="event-sr">{e.srNote.split('\n').map((l) => <span key={l}>🔁 {l.replace('Spaced repetition due: ', '')}</span>)}</span>}
-      {e.notes && <span className="event-notes">{e.notes}</span>}
-    </button>
+    <div className={`event-wrap ${style ? 'timed' : ''}`} style={{ ...style, '--c': eventColor(e, subjects) } as React.CSSProperties}>
+      <button className="event-block" onClick={(ev) => { ev.stopPropagation(); onOpen(e) }}>
+        <strong>{e.title}</strong>
+        <span className="event-meta">
+          {!e.allDay && `${timeLabel(e.start)} – ${timeLabel(e.end)}`}
+          {subject && `${e.allDay ? '' : ' · '}${subject}`}
+        </span>
+        {e.srNote && <span className="event-sr">{e.srNote.split('\n').map((l) => <span key={l}>🔁 {l.replace('Spaced repetition due: ', '')}</span>)}</span>}
+        {e.notes && <span className="event-notes">{e.notes}</span>}
+      </button>
+      <button
+        className={`event-star ${e.important ? 'on' : ''}`}
+        aria-label={e.important ? `Unstar “${e.title}”` : `Star “${e.title}” as important`}
+        aria-pressed={!!e.important}
+        title={e.important ? 'Starred: shows in the month view' : 'Star: show in the month view'}
+        onClick={(ev) => { ev.stopPropagation(); void toggleImportant(e) }}
+      >
+        {e.important ? '★' : '☆'}
+      </button>
+    </div>
   )
 }
