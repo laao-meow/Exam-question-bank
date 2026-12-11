@@ -9,3 +9,5 @@ create table if not exists public.google_tokens (
 -- Private: row level security on with no policies, so only the Edge Function (service key) can read it.
 alter table public.google_tokens enable row level security;
 revoke all on public.google_tokens from anon, authenticated;
+-- Newer Supabase projects don't give the Edge Function's role access to new tables automatically.
+grant select, insert, update, delete on public.google_tokens to service_role;

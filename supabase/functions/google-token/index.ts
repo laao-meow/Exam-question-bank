@@ -130,6 +130,9 @@ async function tableError(r: Response) {
   if (r.status === 404 || /google_tokens/.test(text) && /does not exist|not find/i.test(text)) {
     return 'The google_tokens table is missing: run supabase/update-google.sql in the Supabase SQL Editor.'
   }
+  if (/42501|permission denied/i.test(text)) {
+    return 'The helper isn’t allowed to use the google_tokens table: run supabase/update-google.sql again in the Supabase SQL Editor.'
+  }
   return `Database error ${r.status}: ${text.slice(0, 200)}`
 }
 
