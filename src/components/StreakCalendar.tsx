@@ -69,7 +69,7 @@ export function StreakCalendar({ attempts, weeks = 53 }: { attempts: Attempt[]; 
                     key={key}
                     className={`cal-cell ${key === todayKey ? 'today' : ''}`}
                     style={{ background: heatColor(totals?.marks ?? 0, avg) }}
-                    title={describe(key)}
+                    aria-label={key}
                     onMouseEnter={() => setHover(key)}
                     onMouseLeave={() => setHover(undefined)}
                     onClick={() => setHover(key)}

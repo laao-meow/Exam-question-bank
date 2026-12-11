@@ -517,3 +517,6 @@ h2.inline { display: inline; font-size: 1.1rem; }
   .cal-head:has(.back) .cal-nav { order: 2; flex-basis: 100%; justify-content: space-between; }
 }
 .sql { white-space: pre-wrap; word-break: break-all; font-size: 0.75rem; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin: 0; }
+
+/* Home: keeps the heat map's space while it loads, so the page doesn't jump. */
+.streak-loading { min-height: 250px; display: flex; align-items: center; justify-content: center; }

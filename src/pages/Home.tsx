@@ -4,21 +4,34 @@ import { StreakCalendar } from '../components/StreakCalendar'
 import { db, live } from '../db'
 import { go } from '../lib/router'
 import { formatDuration, percent } from '../lib/format'
-import { aggregate, countAttempts, periodStart } from '../lib/stats'
+import { aggregate, countAttempts, periodStart, type CountedAttempt } from '../lib/stats'
+
+/** The last Home figures, so coming back to Home shows them straight away while they're re-checked. */
+let lastAttempts: CountedAttempt[] | undefined
+let lastBank: { questions: number; subjects: number } | undefined
 
 export function Home() {
-  const data = useLiveQuery(async () => {
-    const questions = await db.questions.toArray()
-    return {
-      questions: live(questions).length,
+  // Only the attempted questions are read (to know Exam / Non official), not the whole bank, so the heat map is quick.
+  const attempts = useLiveQuery(async () => {
+    const list = live(await db.attempts.toArray())
+    const ids = [...new Set(list.map((a) => a.questionId))]
+    const questions = (await db.questions.bulkGet(ids)).filter((q) => !!q)
+    lastAttempts = countAttempts(list, questions)
+    return lastAttempts
+  }, [], lastAttempts)
+  // Counting the bank reads every question: done separately so it never holds up the heat map.
+  const bank = useLiveQuery(async () => {
+    if (!lastBank) await new Promise((r) => setTimeout(r, 300)) // let the heat map draw first
+    lastBank = {
+      questions: live(await db.questions.toArray()).length,
       subjects: live(await db.subjects.toArray()).length,
-      attempts: countAttempts(live(await db.attempts.toArray()), questions),
     }
-  }, [])
+    return lastBank
+  }, [], lastBank)
   const narrow = useNarrow()
 
-  const weekAttempts = data?.attempts.filter((a) => a.at >= periodStart('7d')) ?? []
-  const week = data ? aggregate(weekAttempts).total : undefined
+  const weekAttempts = attempts?.filter((a) => a.at >= periodStart('7d')) ?? []
+  const week = attempts ? aggregate(weekAttempts).total : undefined
   // The % tile uses Exam questions only, like the Stats page by default.
   const weekExam = aggregate(weekAttempts, false).total
 
@@ -29,13 +42,15 @@ export function Home() {
         <span className="spacer" />
         <button className="primary big" onClick={() => go('practice')}>▶ Practise</button>
       </div>
-      {data && <StreakCalendar attempts={data.attempts} weeks={narrow ? 26 : 53} />}
+      {attempts
+        ? <StreakCalendar attempts={attempts} weeks={narrow ? 26 : 53} />
+        : <div className="card streak streak-loading muted small">Loading your streak…</div>}
       {week && (
         <div className="tiles">
           <div className="card tile"><strong>{week.questions}</strong><span>questions this week</span></div>
           <div className="card tile"><strong>{percent(weekExam.scored, weekExam.attempted)}%</strong><span>marks scored this week (Exam)</span></div>
           <div className="card tile"><strong>{formatDuration(week.seconds)}</strong><span>time this week</span></div>
-          <div className="card tile"><strong>{data?.questions}</strong><span>questions in your bank ({data?.subjects} subjects)</span></div>
+          <div className="card tile"><strong>{bank?.questions ?? '…'}</strong><span>questions in your bank ({bank?.subjects ?? '…'} subjects)</span></div>
         </div>
       )}
       <div className="row-buttons">
