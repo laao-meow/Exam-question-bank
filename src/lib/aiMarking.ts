@@ -107,7 +107,7 @@ const SCHEMA = {
 function prompt(req: MarkRequest) {
   const task = req.exam
     ? `Award marks out of ${req.marks} strictly by the mark scheme: give each mark (M, A, B…) only where the scheme allows it, including method marks for a correct method even if the final answer is wrong. "score" is the total (0 to ${req.marks}).`
-    : 'Using the answer / worked solution provided, decide whether the student got it right: "score" is 1 if their final answer (and any working the question asks for) matches it, otherwise 0.'
+    : 'Only check the final answer: compare the student\'s final answer with the answer provided and ignore their working and method. "score" is 1 if the final answer matches (equivalent forms count, e.g. simplified or rearranged), otherwise 0. For a "show that" / proof question, where the answer is given, score 1 if they reached the given result.'
   return (
     "You are marking an A-level student's handwritten answer. Always mark against the mark scheme provided, never your own solution alone.\n" +
     "Image 1 is the question with the student's handwritten working written on it and below it. " +
