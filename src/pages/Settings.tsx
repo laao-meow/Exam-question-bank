@@ -2,6 +2,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Segmented } from '../components/Segmented'
 import { getTheme, setTheme, type ThemeChoice } from '../lib/theme'
+import { pendingDrive, uploadMistakes, useDriveStatus } from '../lib/drive'
+import { connectGoogle, googleConnected } from '../lib/google'
 import { DEFAULT_SETTINGS, getSettings, saveSettings } from '../db'
 import { frequencyFactor } from '../lib/weighting'
 import { AiSettingsCard } from '../components/AiSettingsCard'
@@ -30,16 +32,7 @@ export function Settings() {
       <SyncCard />
       <AiSettingsCard />
       <GoogleCard />
-      <div className="card stack tight">
-        <h2>Google Drive</h2>
-        <Switch label="Upload mistakes to Google Drive" checked={settings.driveUpload !== false} onChange={(on) => saveSettings({ driveUpload: on })} />
-        <p className="muted small">
-          {settings.driveUpload !== false
-            ? 'When you lose marks, a copy of the question (with any Pencil writing) is queued for your Google Drive.'
-            : 'Off: mistakes (and your writing) are still kept in the app, but are never copied to Google Drive, even if you turn this back on later.'}
-          {' '}Connecting Google Drive is coming soon; until then, copies wait in the app.
-        </p>
-      </div>
+      <DriveCard on={settings.driveUpload !== false} />
       <div className="card stack">
         <h2>How often topics come back</h2>
         <Slider
@@ -75,6 +68,44 @@ export function Settings() {
         </div>
         <button className="ghost" onClick={() => saveSettings(DEFAULT_SETTINGS)}>Reset to defaults</button>
       </div>
+    </div>
+  )
+}
+
+function DriveCard({ on }: { on: boolean }) {
+  const waiting = useLiveQuery(async () => (await pendingDrive()).length, []) ?? 0
+  const st = useDriveStatus()
+  const [error, setError] = useState<string>()
+  const uploadNow = async () => {
+    setError(undefined)
+    try {
+      if (st.state === 'login') await connectGoogle()
+      await uploadMistakes()
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+  return (
+    <div className="card stack tight">
+      <h2>Google Drive</h2>
+      <Switch label="Copy mistakes to Google Drive" checked={on} onChange={(v) => saveSettings({ driveUpload: v })} />
+      <p className="muted small">
+        {on
+          ? 'Whenever you lose marks, the question (with your Pencil writing) and its mark scheme are saved as a picture in Drive → Mistakes → <subject>, with a note of the date, score, time and topics, and added to the “<subject> – Mistakes” Google Doc.'
+          : 'Off: mistakes (and your writing) are still kept in the app, but are never copied to Google Drive, even if you turn this back on later.'}
+      </p>
+      {!googleConnected() ? (
+        <p className="muted small">{waiting ? `${waiting} waiting. ` : ''}Connect your Google account below to start copying.</p>
+      ) : (
+        <div className="row-buttons">
+          <span className="small">
+            {st.state === 'uploading' ? `Copying… ${st.done ?? 0} done` : waiting ? `${waiting} waiting to copy` : '✓ All mistakes copied'}
+          </span>
+          {waiting > 0 && st.state !== 'uploading' && <button className="small" onClick={uploadNow}>{st.state === 'login' ? 'Sign in to Google and copy now' : 'Copy now'}</button>}
+        </div>
+      )}
+      {st.state === 'error' && <p className="error">Drive: {st.error}</p>}
+      {error && <p className="error">{error}</p>}
     </div>
   )
 }

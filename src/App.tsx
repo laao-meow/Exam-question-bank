@@ -6,6 +6,7 @@ import { Categories } from './pages/Categories'
 import { Reviews } from './pages/Reviews'
 import { reconcileReviewNotes } from './lib/reviews'
 import { scheduleGoogleSync } from './lib/google'
+import { uploadMistakes } from './lib/drive'
 import { Home } from './pages/Home'
 import { Library } from './pages/Library'
 import { Practice } from './pages/Practice'
@@ -30,7 +31,10 @@ export default function App() {
   const route = useRoute()
   // Move spaced repetition notes onto the right calendar events (e.g. when a new day starts), then tell Google.
   useEffect(() => {
-    const run = () => void reconcileReviewNotes().then((n) => n && scheduleGoogleSync())
+    const run = () => {
+      void reconcileReviewNotes().then((n) => n && scheduleGoogleSync())
+      void uploadMistakes()
+    }
     run()
     const t = setInterval(run, 15 * 60_000)
     return () => clearInterval(t)

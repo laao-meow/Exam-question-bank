@@ -4,6 +4,7 @@ import { bySpecOrder } from '../../lib/specPresets'
 import { countAttempts } from '../../lib/stats'
 import { chooseNext } from '../../lib/weighting'
 import type { ScratchHandle } from '../../components/Scratchpad'
+import { scheduleDriveUpload } from '../../lib/drive'
 
 export interface SessionTotals {
   count: number
@@ -102,6 +103,7 @@ export async function recordAttempt(opts: {
     ...(mistake ? { drive: driveOn ? 'pending' as const : 'off' as const, ...(workImageId ? { workImageId } : {}) } : {}),
   })
   await db.attempts.add(attempt)
+  if (attempt.drive === 'pending') scheduleDriveUpload()
   return exam
     ? { ...totals, count: totals.count + 1, scored: totals.scored + score, available: totals.available + marksAvailable, seconds: totals.seconds + secondsTaken }
     : { ...totals, count: totals.count + 1, nonCount: (totals.nonCount ?? 0) + 1, correct: (totals.correct ?? 0) + score, seconds: totals.seconds + secondsTaken }

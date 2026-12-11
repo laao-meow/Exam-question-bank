@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { getSettings, saveSettings } from '../db'
+import { uploadMistakes } from '../lib/drive'
 import { connectGoogle, disconnectGoogle, googleConnected, hasValidToken, listCalendars, syncGoogle, useGoogleStatus, type GoogleCalendar } from '../lib/google'
 
 /** Settings: link a Google account (Calendar now, Drive later) and choose which calendars to show. */
@@ -28,6 +29,7 @@ export function GoogleCard() {
       await connectGoogle()
       setCalendars(await listCalendars())
       void syncGoogle()
+      void uploadMistakes()
     } catch (e) {
       setError((e as Error).message)
     }
@@ -41,7 +43,7 @@ export function GoogleCard() {
   return (
     <div className="card stack tight">
       <h2>Google account</h2>
-      <p className="muted small">Links your Google Calendar to the Calendar tab (both ways). Your Google sign-in stays on this device.</p>
+      <p className="muted small">Links your Google Calendar to the Calendar tab (both ways) and copies mistakes to your Google Drive. Your Google sign-in stays on this device.</p>
       {!connected && (
         <>
           <details>
@@ -49,7 +51,7 @@ export function GoogleCard() {
             <ol className="small steps">
               <li>Open <a href="https://console.cloud.google.com/" target="_blank" rel="noreferrer">console.cloud.google.com</a> and sign in with your Google account.</li>
               <li>At the top, click the project picker → <b>New project</b> → name it <b>Question Bank</b> → <b>Create</b>. Make sure it’s selected at the top.</li>
-              <li>Click ☰ (top left) → <b>APIs &amp; Services</b> → <b>Library</b>. Search <b>Google Calendar API</b>, open it and click <b>Enable</b>.</li>
+              <li>Click ☰ (top left) → <b>APIs &amp; Services</b> → <b>Library</b>. Search <b>Google Calendar API</b>, open it and click <b>Enable</b>. Go back and do the same for <b>Google Drive API</b> and <b>Google Docs API</b>.</li>
               <li>☰ → <b>APIs &amp; Services</b> → <b>OAuth consent screen</b> → <b>Get started</b>. App name: <b>Question Bank</b>; support email: yours → Next. Audience: <b>External</b> → Next. Contact email: yours → Next → tick the agreement → <b>Create</b>.</li>
               <li>On the left click <b>Audience</b> → under <b>Test users</b> click <b>+ Add users</b> → type your Gmail address → <b>Save</b>.</li>
               <li>On the left click <b>Clients</b> → <b>+ Create client</b>. Application type: <b>Web application</b>. Under <b>Authorised JavaScript origins</b> click <b>+ Add URI</b> and type <b>https://laao-meow.github.io</b> → <b>Create</b>.</li>

@@ -9,7 +9,8 @@ import { reconcileReviewNotes } from './reviews'
  * Access tokens last about an hour; after that a tap on "Sync with Google" gets a new one.
  */
 
-const SCOPES = 'https://www.googleapis.com/auth/calendar'
+// Calendar (read/write) and Drive limited to files this app makes (mistake copies, folders, the Mistakes docs).
+const SCOPES = 'https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/drive.file'
 const TOKEN_KEY = 'qb.googleToken'
 const CONNECTED_KEY = 'qb.googleConnected'
 const API = 'https://www.googleapis.com/calendar/v3'
@@ -105,14 +106,15 @@ export function disconnectGoogle() {
   setStatus({ state: 'off', error: undefined })
 }
 
-class NeedsLogin extends Error {}
+export class NeedsLogin extends Error {}
 
-async function gfetch<T>(path: string, init: RequestInit = {}, okStatuses: number[] = []): Promise<T | undefined> {
+/** Call a Google API with the signed-in token. Paths starting with '/' are Calendar API paths. */
+export async function gfetch<T>(path: string, init: RequestInit = {}, okStatuses: number[] = []): Promise<T | undefined> {
   const t = readToken()
   if (!t) throw new NeedsLogin('Sign in to Google again.')
   const res = await fetch(path.startsWith('http') ? path : API + path, {
     ...init,
-    headers: { Authorization: `Bearer ${t.value}`, ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...init.headers },
+    headers: { Authorization: `Bearer ${t.value}`, ...(typeof init.body === 'string' ? { 'Content-Type': 'application/json' } : {}), ...init.headers },
   })
   if (res.status === 401) {
     localStorage.removeItem(TOKEN_KEY)
@@ -258,6 +260,7 @@ async function pullEvents(from: number, to: number) {
 }
 
 let running: Promise<void> | undefined
+let again = false
 let wanted = { from: 0, to: 0 }
 
 /**
@@ -273,20 +276,28 @@ export function syncGoogle(range?: { from: number; to: number }): Promise<void> 
     setStatus({ state: 'login' })
     return Promise.resolve()
   }
-  if (running) return running
+  // Already syncing: go round once more afterwards so changes made meanwhile are sent too.
+  if (running) {
+    again = true
+    return running
+  }
   running = (async () => {
     setStatus({ state: 'syncing', error: undefined })
     try {
-      const { from, to } = wanted
-      await pushEvents()
-      await pullEvents(from, to)
-      if (await reconcileReviewNotes()) await pushEvents()
+      do {
+        again = false
+        const { from, to } = wanted
+        await pushEvents()
+        await pullEvents(from, to)
+        if (await reconcileReviewNotes()) await pushEvents()
+      } while (again)
       setStatus({ state: 'ok', lastSynced: Date.now() })
     } catch (e) {
       if (e instanceof NeedsLogin) setStatus({ state: 'login' })
       else setStatus({ state: 'error', error: (e as Error).message })
     } finally {
       running = undefined
+      again = false
       wanted = { from: 0, to: 0 }
     }
   })()
