@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { byName } from '../lib/format'
 import { Modal } from '../components/Modal'
 import { Segmented } from '../components/Segmented'
@@ -12,6 +12,10 @@ import { aggregate, countAttempts, periodStart, type Agg, type Period } from '..
 import { Breakdown, PieGrid } from './stats/PieView'
 import { PIE_MODES, TARGET_PER_MARK, pct, perMark, type PieMode } from './stats/shared'
 import { StatsTable } from './stats/StatsTable'
+import { StreakCalendar } from '../components/StreakCalendar'
+import { useCountedAttempts, useMedia } from '../lib/attempts'
+import { useFlashAttempts } from '../lib/flashcards'
+import { FlashStats } from './stats/FlashStats'
 
 type View = 'table' | 'pie'
 
@@ -59,6 +63,7 @@ export function Stats() {
         <span className="spacer" />
         <Segmented options={PERIODS} value={period} onChange={setPeriod} label="Time period" />
       </div>
+      <StreakSection />
 
       <Switch label="Include non official questions" checked={includeNon} onChange={setIncludeNon} />
       <p className="muted small">
@@ -93,6 +98,8 @@ export function Stats() {
         </>
       )}
 
+      <FlashStats period={period} />
+
       {openSubject && (() => {
         const s = subjects.find((x) => x.id === openSubject)
         if (!s) return null
@@ -115,4 +122,15 @@ function Tile({ value, label }: { value: string; label: string }) {
       <span>{label}</span>
     </div>
   )
+}
+
+/** The streak heat map (all time, whatever period is chosen above). */
+function StreakSection() {
+  const attempts = useCountedAttempts()
+  const flash = useFlashAttempts()
+  const all = useMemo(() => attempts && flash ? [...attempts, ...flash] : undefined, [attempts, flash])
+  const narrow = useMedia('(max-width: 700px)')
+  return all
+    ? <StreakCalendar attempts={all} weeks={narrow ? 26 : 53} />
+    : <div className="card streak streak-loading muted small">Loading your streak…</div>
 }

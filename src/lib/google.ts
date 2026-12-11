@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { TEST_SITE } from './testSite'
 import { db, getSettings, type CalEvent } from '../db'
 import { addDays, isoDate, parseDate, today } from './dates'
 import { supabase } from './cloud'
@@ -68,7 +69,7 @@ export const googleConnected = () => !!localStorage.getItem(CONNECTED_KEY)
 /** Connected through the Supabase helper: tokens renew by themselves. */
 export const stayConnected = () => !!localStorage.getItem(HELPER_KEY)
 /** A Google call can go ahead without a tap (a token now, or the helper can get one). */
-export const canUseGoogle = () => googleConnected() && (!!readToken() || stayConnected())
+export const canUseGoogle = () => !TEST_SITE && googleConnected() && (!!readToken() || stayConnected())
 
 /* ---------------- The Supabase helper ---------------- */
 
@@ -201,6 +202,7 @@ function loadGis() {
 
 /** Sign in to Google (opens Google's own pop-up). Call from a button tap so the pop-up isn't blocked. */
 export async function connectGoogle(): Promise<void> {
+  if (TEST_SITE) throw new Error('Google is turned off on the test site.')
   const clientId = (await getSettings()).googleClientId?.trim()
   if (!clientId) throw new Error('Paste your Google client ID first (see the steps above).')
   await loadGis()

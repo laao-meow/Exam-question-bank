@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { TEST_SITE } from './testSite'
 
 /** Where the Supabase project details come from: the build (env) or what you typed in Settings. */
 const KEY = 'qb.cloudConfig'
@@ -31,7 +32,7 @@ export function setCloudConfig(c: CloudConfig | undefined) {
 let client: SupabaseClient | undefined
 export function supabase(): SupabaseClient | undefined {
   const cfg = getCloudConfig()
-  if (!cfg) return undefined
+  if (!cfg || TEST_SITE) return undefined
   client ??= createClient(cfg.url, cfg.anonKey, {
     auth: { persistSession: true, autoRefreshToken: true, storageKey: 'qb.auth' },
   })
