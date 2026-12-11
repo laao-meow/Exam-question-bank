@@ -2,7 +2,7 @@
 
 Personal revision app ("514"; was "Question Bank": the Google Cloud project and the Google sync marker keep that name) for one user (an A-level student, continuing into university). Personal use only, no other users.
 Live at **https://laao-meow.github.io/Exam-question-bank/** (GitHub Pages, deployed by `.github/workflows/deploy.yml` on every push to `main`, ~1 min).
-**Test copy:** repo `laao-meow/514-test` (local `/home/user/514-test`), live at https://laao-meow.github.io/514-test/. Same `src/` as here; only `.env.production` (`VITE_TEST_SITE=1`: no sync, no Google, test badge/strip, `src/lib/testSite.ts`), `index.html`/manifest titles ("514 test") and CLAUDE.md differ. It shares the device's IndexedDB with the real site (same origin), so a schema change here must go to the test copy too (or it won't open). New features are tried there first when the user asks.
+**Test copy (`laao-meow/514-test`): the user said to ignore it from Dec 2026 on.** Don't update it or build there; work straight on this repo. (It shares IndexedDB with this site, so it no longer opens on devices that loaded Dexie v6 here.)
 
 ## How to work with this user
 - They are not a developer. Explain steps in plain English, give exact click paths, and don't ask them to run terminal commands.
@@ -52,7 +52,7 @@ Live at **https://laao-meow.github.io/Exam-question-bank/** (GitHub Pages, deplo
 3. ✅ Streak calendar, stats page
 4. ✅ Supabase sync + hosting (SQL already run by the user). **Not yet confirmed by the user that sync works on their real phone + computer**: ask first (asked Dec 2026, no answer yet; the 78 MB Biology import is a good first real test).
 4b. ✅ Question pack import + Biology, Chemistry, Maths and non official Maths packs, AI marking; topic editing in Practice; Exam / Non official label (Dec 2026). Ask the user whether import + sync went smoothly and whether any tags look wrong.
-4d. ✅ Home dashboard + Brain tab (Dec 2026). User must re-run `update-kinds.sql` (now includes `todos`) for to-dos to sync. **Test copy (514-test) must get the same Dexie v6 change** or it won't open on devices that opened the real site.
+4d. ✅ Home dashboard + Brain tab (Dec 2026). User must re-run `update-kinds.sql` (now includes `todos`) for to-dos to sync.
 4c. ✅ Collapsible subjects, Calendar tab (two-way Google), Spaced repetition, dark mode (Dec 2026, on the website). The user must run `update-kinds.sql` in Supabase and create the Google OAuth client (steps in Settings → Google account).
 5. ✅ **Google Drive mistake copies** (`lib/drive.ts`, Dec 2026; same Google sign-in, scope `drive.file`; user must also enable Drive API + Docs API). Each `drive: 'pending'` attempt → `Mistakes/<Subject>/<date> <label>.jpg` (heading + question or writing picture + mark scheme) + `.txt` note, and an entry (Heading 2 + lines + link) appended to the Google Doc "<Subject> – Mistakes"; then `drive: 'done'`. Files carry `appProperties.qbAttempt` so retries never duplicate. Runs after each mistake, on load, every 15 min; waits when offline/signed out (Settings → Google Drive shows waiting count + "Copy now"). Tested only against mocked Drive/Docs APIs.
 6. ⏳ Polish, export/import backup file, final setup notes.
