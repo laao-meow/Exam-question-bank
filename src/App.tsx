@@ -47,7 +47,7 @@ export default function App() {
   return (
     <div className={`app route-${route}`}>
       <nav className="nav">
-        <span className="brand">514</span>
+        <span className="brand"><img src="./favicon-48.png" alt="" width="24" height="24" />514</span>
         {NAV.map((n) => (
           <a key={n.route} href={`#/${n.route}`} className={`${route === n.route ? 'active' : ''} ${n.wide ? 'wide-only' : ''}`}>
             <span className="nav-icon" aria-hidden>{n.icon}</span>

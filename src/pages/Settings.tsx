@@ -69,6 +69,11 @@ export function Settings() {
         </div>
         <button className="ghost" onClick={() => saveSettings(DEFAULT_SETTINGS)}>Reset to defaults</button>
       </div>
+      <p className="muted small" style={{ textAlign: 'center' }}>
+        <a href="./privacy.html" target="_blank" rel="noopener">Privacy policy</a>
+        {' · '}
+        <a href="./terms.html" target="_blank" rel="noopener">Terms of service</a>
+      </p>
     </div>
   )
 }
