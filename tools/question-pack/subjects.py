@@ -14,6 +14,10 @@ CONFIG = {
         key_prefix='edx-maths', subject='Maths', alevel='9MA0', as_='8MA0', preset='edexcel-maths-9ma0-detailed', ntopics=109,
         overrides='maths-tag-overrides.txt', out='Edexcel-Maths-past-papers.qbpack',
         title='Pearson Edexcel A Level Mathematics (9MA0 + AS 8MA0): past papers 2018 – 2025, sample and specimen papers'),
+    'maths-nonofficial': dict(
+        key_prefix='', subject='Maths', preset='edexcel-maths-9ma0-detailed', ntopics=109, official=False,
+        source='nonofficial.json', out='Maths-non-official.qbpack',
+        title='Non official A Level Maths practice: Madas / I.Y.G.B. topic sheets and practice papers, naikermaths Pure 2 practice papers'),
 }
 C = CONFIG[SUBJECT]
 GENERIC = {'1.1.1 Planning', '1.1.2 Implementing', '1.1.3 Analysis', '1.1.4 Evaluation', '1.2.1 Practical skills',

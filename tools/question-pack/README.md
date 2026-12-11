@@ -34,3 +34,20 @@ python3 build_pack.py                     # -> pack/Edexcel-Maths-past-papers.qb
 
 Tags use short codes (`maths_tags.py`): each code adds Pure/Statistics/Mechanics, its big topic and its small topic, e.g. `P7.impl` -> "Pure" +
 "P7 Differentiation" + "P7 Implicit differentiation". The names match the `edexcel-maths-9ma0-detailed` preset.
+
+## Non official Maths (Madas / I.Y.G.B. sheets, naikermaths practice papers)
+
+A separate pack (`index.official = false`: imported as Non official, marks 0, correct/incorrect only).
+
+```
+export PACK_WORK=/some/scratch/dir PACK_SUBJECT=maths-nonofficial
+python3 madas.py <sheets folder>          # exam-style topic sheets: one item per question (or per lettered part with its own answer box) -> madas.json
+python3 madas_drill.py <sheets folder>    # numbered drill sheets: one item per part, answer = text after "=" -> madas_drill.json
+python3 madas_papers.py <papers folder>   # MP2/MMS practice papers + handwritten solutions (pages in madas-solutions.txt) -> madas_papers.json
+python3 naiker.py <papers folder>         # naikermaths papers + mark schemes, both split at "Question N" -> naiker.json
+python3 madas_tags.py                     # tags (per-sheet codes + keywords, practice papers hand-tagged in madas-tag-overrides.txt) -> nonofficial.json
+python3 build_pack.py                     # -> pack/Maths-non-official.qbpack
+```
+
+Left out on purpose: Further Maths content (FP1–3/SYNF, Simpson / mid-ordinate rule, hyperbolics, trig general solutions),
+off-spec content (volumes of revolution etc.) and papers with no mark scheme. Use `drop` in the overrides file to leave out one item.
