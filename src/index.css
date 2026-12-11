@@ -77,6 +77,11 @@ p { margin: 0; }
 }
 .nav a.active { background: var(--accent-soft); color: var(--accent); }
 .nav-icon { font-size: 1.1rem; }
+/* Wide screens: one row of tabs that scrolls sideways when the window is too narrow for all of them. */
+@media (min-width: 701px) {
+  .nav { overflow-x: auto; scrollbar-width: thin; overscroll-behavior-x: contain; }
+  .nav > * { flex: none; white-space: nowrap; }
+}
 .main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 96px; }
 .route-add .main { max-width: 1400px; }
 

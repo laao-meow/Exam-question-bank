@@ -29,6 +29,10 @@ const NAV: { route: Route; label: string; icon: string; wide?: boolean }[] = [
 
 export default function App() {
   const route = useRoute()
+  // Keep the open tab in view when the tab row is scrolled sideways.
+  useEffect(() => {
+    document.querySelector('.nav a.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [route])
   // Move spaced repetition notes onto the right calendar events (e.g. when a new day starts), then tell Google.
   useEffect(() => {
     const run = () => {
