@@ -1,7 +1,7 @@
 import { bySpecOrder } from '../lib/specPresets'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { addSubcategory, addSubject, db, live } from '../db'
-import { byName } from './CategoryPicker'
+import { byName } from '../lib/format'
 
 /** A subject dropdown plus toggleable chips for any number of its subcategories. */
 export function MultiCategoryPicker({ subjectId, subcategoryIds, onChange, allowCreate = true, emptyHint, optional }: {

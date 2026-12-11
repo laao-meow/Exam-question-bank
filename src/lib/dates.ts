@@ -1,4 +1,5 @@
 /** Local-time date helpers for the Calendar and Spaced repetition tabs. */
+import { useEffect, useState } from 'react'
 
 export const DAY_MS = 86_400_000
 
@@ -56,4 +57,14 @@ export function relativeDay(day: number, from = today()) {
   if (n === 1) return 'tomorrow'
   if (n === -1) return 'yesterday'
   return n > 0 ? `in ${n} days` : `${-n} days ago`
+}
+
+/** The current time, updated every minute (for "now" lines and today's date). */
+export function useNow() {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60_000)
+    return () => clearInterval(t)
+  }, [])
+  return now
 }

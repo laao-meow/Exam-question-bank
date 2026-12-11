@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
-import { byName } from '../components/CategoryPicker'
+import { byName } from '../lib/format'
 import { db, getSettings, live, saveSettings, type Review } from '../db'
 import { DAY_MS, dayLabel, isoDate, parseDate, relativeDay, today } from '../lib/dates'
 import { scheduleGoogleSync } from '../lib/google'

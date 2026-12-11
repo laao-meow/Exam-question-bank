@@ -1,4 +1,5 @@
-import { Legend, Pie, SERIES, TRACK, foldSlices, type Slice } from '../../components/Pie'
+import { Legend, Pie } from '../../components/Pie'
+import { SERIES, TRACK, foldSlices, type Slice } from '../../lib/pie'
 import type { Subcategory, Subject } from '../../db'
 import { formatDuration } from '../../lib/format'
 import type { Agg } from '../../lib/stats'

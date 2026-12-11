@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
-import { byName } from '../components/CategoryPicker'
+import { byName } from '../lib/format'
 import { Modal } from '../components/Modal'
 import { Segmented } from '../components/Segmented'
 import { Switch } from '../components/Switch'

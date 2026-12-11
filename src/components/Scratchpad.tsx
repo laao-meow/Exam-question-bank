@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { paintStroke, renderWriting, type Stroke, type Tool } from '../lib/ink'
+import { useEffect, useImperativeHandle, useRef, useState } from 'react'
+import { SCRATCH_KEY, paintStroke, renderWriting, type Stroke, type Tool } from '../lib/ink'
 import { readJson, useStoredFlag } from '../lib/storage'
 import { ScratchToolbar } from './ScratchToolbar'
 import { ImageStack } from './StoredImage'
@@ -17,17 +17,13 @@ interface Saved {
   pages: number
 }
 
-const KEY = 'qb.scratch'
 const PAGE = 0.75 // blank space added per "page", as a fraction of the width
 const MAX_CANVAS_PIXELS = 15_000_000 // iPad Safari refuses canvases much bigger than ~16.7M pixels
 
 function load(questionId: string): Saved {
-  const saved = readJson<Saved>(KEY)
+  const saved = readJson<Saved>(SCRATCH_KEY)
   return saved?.questionId === questionId ? saved : { questionId, strokes: [], pages: 1 }
 }
-
-/** Forget the writing (e.g. when moving on to the next question). */
-export const clearScratch = () => localStorage.removeItem(KEY)
 
 export interface ScratchHandle {
   /** A picture of the question with the writing on it (null if nothing was written). */
@@ -50,24 +46,24 @@ export function Scratchpad({ questionId, imageIds, writing, onWritingChange, han
   const area = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const currentStroke = useRef<Stroke | null>(null) // the stroke being drawn right now
-  const strokesRef = useRef(saved.strokes)
-  strokesRef.current = saved.strokes
+  const strokesRef = useRef(saved.strokes) // always the latest strokes, for pointer handlers mid-stroke
   const frame = useRef(0)
 
-  // A different question: start fresh.
+  // A different question: start fresh (done during render so the old writing never flashes up).
+  if (saved.questionId !== questionId) {
+    setSaved(load(questionId))
+    setUndo([])
+    setRedo([])
+  }
   useEffect(() => {
-    if (saved.questionId !== questionId) {
-      setSaved(load(questionId))
-      setUndo([])
-      setRedo([])
-    }
-  }, [questionId, saved.questionId])
+    strokesRef.current = saved.strokes
+  }, [saved.strokes])
 
   const persist = (next: Saved) => {
     strokesRef.current = next.strokes
     setSaved(next)
-    if (next.strokes.length || next.pages > 1) localStorage.setItem(KEY, JSON.stringify(next))
-    else localStorage.removeItem(KEY)
+    if (next.strokes.length || next.pages > 1) localStorage.setItem(SCRATCH_KEY, JSON.stringify(next))
+    else localStorage.removeItem(SCRATCH_KEY)
   }
   const commit = (strokes: Stroke[]) => {
     const before = strokesRef.current
@@ -207,10 +203,10 @@ export function Scratchpad({ questionId, imageIds, writing, onWritingChange, han
   }
 
   // For saving mistakes: whether anything was written, and a picture of it.
-  handle.current = {
+  useImperativeHandle(handle, () => ({
     hasWriting: () => strokesRef.current.length > 0,
     exportImage: async () => (area.current ? renderWriting(area.current, imageIds, strokesRef.current) : null),
-  }
+  }), [imageIds])
 
   const showSpace = writing || saved.strokes.length > 0 || saved.pages > 1
 

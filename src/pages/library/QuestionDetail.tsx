@@ -5,7 +5,7 @@ import { Modal } from '../../components/Modal'
 import { MultiCategoryPicker } from '../../components/MultiCategoryPicker'
 import { ImageStack, StoredImage } from '../../components/StoredImage'
 import { db, deleteQuestion, isExam, live, updateRecord, type Question } from '../../db'
-import { digitsOnly, formatSecs, isValidMarks, plural } from '../../lib/format'
+import { digitsOnly, isValidMarks, markLine } from '../../lib/format'
 
 /** A question opened from the Library: view it, its mark scheme and past mistakes; edit or delete it. */
 export function QuestionDetail({ question, onClose }: { question: Question; onClose: () => void }) {
@@ -71,12 +71,6 @@ export function QuestionDetail({ question, onClose }: { question: Question; onCl
       )}
     </Modal>
   )
-}
-
-/** "6 marks · 4:30" for Exam questions; non official ones are only marked correct or incorrect. */
-export function markLine(q: Question) {
-  if (!isExam(q)) return 'Correct / incorrect · no timer'
-  return `${plural(q.marks, 'mark')} · ${formatSecs(q.marks * 45)}`
 }
 
 /** Mistakes on this question where Pencil writing was saved, newest first. */

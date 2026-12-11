@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { addSubcategory, addSubject, db, live } from '../db'
 import { SPEC_PRESETS } from '../lib/specPresets'
-import { byName } from './CategoryPicker'
+import { byName } from '../lib/format'
 import { Modal } from './Modal'
 
 /** Add many subcategories at once: from a built-in exam spec, or a pasted list (one per line). */

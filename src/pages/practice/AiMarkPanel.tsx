@@ -44,7 +44,8 @@ export function AiMarkPanel({ question, exam, scratch, onScore, onNote }: {
   useEffect(() => {
     if (settings.mode !== 'always' || !ready || noScheme || started.current) return
     started.current = true
-    if (scratch.current?.hasWriting()) void run()
+    // Started just after this effect so the busy state is set from outside it.
+    if (scratch.current?.hasWriting()) queueMicrotask(() => void run())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

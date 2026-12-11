@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { db, live, requestPersistentStorage } from '../db'
 import { importPack, openPack, packStatus, type OpenPack } from '../lib/questionPack'
-import { byName } from './CategoryPicker'
+import { byName } from '../lib/format'
 import { Modal } from './Modal'
 
 /** Pick a question pack file and add its questions (with topics) to a subject. */

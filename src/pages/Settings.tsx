@@ -13,11 +13,12 @@ import { Switch } from '../components/Switch'
 
 export function Settings() {
   const settings = useLiveQuery(getSettings, [])
+  const [now] = useState(Date.now)
   if (!settings) return null
 
   // Worked examples so the sliders mean something: 5 recent attempts all like this.
   const example = (lostFrac: number, overFrac: number) => {
-    const at = Date.now()
+    const at = now
     const attempts = Array.from({ length: 5 }, () => ({
       marksAvailable: 10, marksScored: 10 * (1 - lostFrac),
       secondsAllowed: 450, secondsTaken: 450 * (1 + overFrac), at,

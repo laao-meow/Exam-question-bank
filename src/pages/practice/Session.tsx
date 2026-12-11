@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
-import { Scratchpad, clearScratch, type ScratchHandle } from '../../components/Scratchpad'
+import { Scratchpad, type ScratchHandle } from '../../components/Scratchpad'
+import { clearScratch } from '../../lib/ink'
 import { ImageStack } from '../../components/StoredImage'
 import { db, isExam } from '../../db'
 import { useStoredFlag } from '../../lib/storage'
@@ -46,7 +47,11 @@ export function Session({ active, setActive, onEnd }: {
 
   // Switching the question between Exam and Non official changes how it's marked: start the marking over.
   const markingKind = question ? `${isExam(question)}:${question.marks}` : ''
-  useEffect(() => setScore(undefined), [markingKind])
+  const [kindShown, setKindShown] = useState(markingKind)
+  if (kindShown !== markingKind) {
+    setKindShown(markingKind)
+    setScore(undefined)
+  }
 
   if (!question) return <p className="muted pad">Loading…</p>
 

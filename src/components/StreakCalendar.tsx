@@ -1,3 +1,4 @@
+import { useNow } from '../lib/dates'
 import { plural } from '../lib/format'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Attempt } from '../db'
@@ -18,7 +19,7 @@ export function StreakCalendar({ attempts, weeks = 53 }: { attempts: Attempt[]; 
     if (scroller.current) scroller.current.scrollLeft = scroller.current.scrollWidth
   }, [weeks])
 
-  const today = startOfDay(Date.now())
+  const today = startOfDay(useNow())
   const todayKey = dayKey(today)
   const firstKey = [...days.keys()].sort()[0]
   // Grid ends with the week (Mon–Sun) containing today.

@@ -18,17 +18,19 @@ export function SourceViewer({ source, regions, drawKind, drawEnabled, onDraw }:
   drawEnabled: boolean
   onDraw: (r: Region) => void
 }) {
-  const [loaded, setLoaded] = useState<LoadedSource>()
-  const [error, setError] = useState<string>()
+  // Kept with the source it belongs to, so switching files shows "Opening…" instead of the old one.
+  const [opened, setOpened] = useState<{ source: SourceDoc; loaded?: LoadedSource; error?: string }>()
   useEffect(() => {
     let alive = true
-    setLoaded(undefined)
-    setError(undefined)
-    loadSource(source).then((l) => alive && setLoaded(l), (e) => alive && setError(String(e.message ?? e)))
+    loadSource(source).then(
+      (loaded) => alive && setOpened({ source, loaded }),
+      (e) => alive && setOpened({ source, error: String(e.message ?? e) }),
+    )
     return () => {
       alive = false
     }
   }, [source])
+  const { loaded, error } = opened?.source === source ? opened : {}
 
   if (error) return <p className="error">Could not open “{source.name}”: {error}</p>
   if (!loaded) return <p className="muted pad">Opening “{source.name}”…</p>

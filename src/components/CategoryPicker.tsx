@@ -1,3 +1,4 @@
+import { byName } from '../lib/format'
 import { bySpecOrder } from '../lib/specPresets'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { addSubcategory, addSubject, db, live } from '../db'
@@ -54,6 +55,3 @@ export function CategoryPicker({ subjectId, subcategoryId, onChange, allowAll }:
     </div>
   )
 }
-
-export const byName = (a: { name: string }, b: { name: string }) =>
-  a.name.localeCompare(b.name, undefined, { numeric: true })

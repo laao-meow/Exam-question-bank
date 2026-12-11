@@ -85,3 +85,9 @@ export function paintStroke(ctx: CanvasRenderingContext2D, stroke: Stroke, width
   }
   ctx.restore()
 }
+
+/** Where the Pencil writing for the current question is kept between reloads. */
+export const SCRATCH_KEY = 'qb.scratch'
+
+/** Forget the writing (e.g. when moving on to the next question). */
+export const clearScratch = () => localStorage.removeItem(SCRATCH_KEY)

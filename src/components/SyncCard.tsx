@@ -23,14 +23,14 @@ export function SyncCard() {
   const status = useSyncStatus()
   const [cfg, setCfg] = useState(getCloudConfig)
   const [email, setEmail] = useState<string>()
-  const [checked, setChecked] = useState(false)
+  const [checkedFor, setCheckedFor] = useState<unknown>()
 
   useEffect(() => {
     const sb = supabase()
-    if (!sb) return setChecked(true)
+    if (!sb) return
     sb.auth.getSession().then(({ data }) => {
       setEmail(data.session?.user.email ?? undefined)
-      setChecked(true)
+      setCheckedFor(cfg)
     })
     const { data } = sb.auth.onAuthStateChange((_e, session) => setEmail(session?.user.email ?? undefined))
     return () => data.subscription.unsubscribe()
@@ -42,7 +42,7 @@ export function SyncCard() {
       {status.needsSqlUpdate && <SqlUpdateNote />}
       {!cfg ? (
         <ConnectForm onDone={() => setCfg(getCloudConfig())} />
-      ) : !checked ? null : email ? (
+      ) : cfg && checkedFor !== cfg ? null : email ? (
         <SignedIn email={email} />
       ) : (
         <SignInForm onForget={configFromBuild() ? undefined : () => {

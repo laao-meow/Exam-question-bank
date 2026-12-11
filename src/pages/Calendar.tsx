@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { EventEditor, type NewEvent } from '../components/EventEditor'
 import { db, live, type CalEvent, type Subject } from '../db'
-import { addDays, dayLabel, startOfDay, timeLabel, today } from '../lib/dates'
+import { addDays, dayLabel, startOfDay, timeLabel, today, useNow } from '../lib/dates'
 import { EVENT_COLORS, connectGoogle, syncGoogle, useGoogleStatus } from '../lib/google'
 import { go } from '../lib/router'
 
@@ -206,15 +206,6 @@ function DayView({ day, events, subjects, onOpen, onNew }: {
 }
 
 /** The current time, updated every minute (for the red "now" line). */
-function useNow() {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 60_000)
-    return () => clearInterval(t)
-  }, [])
-  return now
-}
-
 function EventBlock({ e, subjects, onOpen, style }: { e: CalEvent; subjects: Map<string, Subject>; onOpen: (e: CalEvent) => void; style?: React.CSSProperties }) {
   const subject = e.subjectId ? subjects.get(e.subjectId)?.name : undefined
   return (

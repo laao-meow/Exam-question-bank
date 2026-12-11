@@ -49,7 +49,7 @@ Live at **https://laao-meow.github.io/Exam-question-bank/** (GitHub Pages, deplo
 4c. ✅ Collapsible subjects, Calendar tab (two-way Google), Spaced repetition, dark mode (Dec 2026, on the website). The user must run `update-calendar.sql` in Supabase and create the Google OAuth client (steps in Settings → Google account).
 5. ✅ **Google Drive mistake copies** (`lib/drive.ts`, Dec 2026; same Google sign-in, scope `drive.file`; user must also enable Drive API + Docs API). Each `drive: 'pending'` attempt → `Mistakes/<Subject>/<date> <label>.jpg` (heading + question or writing picture + mark scheme) + `.txt` note, and an entry (Heading 2 + lines + link) appended to the Google Doc "<Subject> – Mistakes"; then `drive: 'done'`. Files carry `appProperties.qbAttempt` so retries never duplicate. Runs after each mistake, on load, every 15 min; waits when offline/signed out (Settings → Google Drive shows waiting count + "Copy now"). Tested only against mocked Drive/Docs APIs.
 6. ⏳ Polish, export/import backup file, final setup notes.
-7. ⏳ User asked to fix the 16 oxlint warnings (only-export-components, set-state-in-effect, purity, immutability, refs, exhaustive-deps) **only when they say so at the end of a session**.
+7. ✅ Code checker (oxlint) clean: 0 warnings (Dec 2026). Keep it that way: run `npx oxlint src` before committing.
 
 ## Testing tips
 - `npm run build`, then `npx vite preview --port 4173`, drive it with Playwright (pre-installed; `require('playwright')`).

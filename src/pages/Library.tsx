@@ -6,7 +6,8 @@ import { StoredImage } from '../components/StoredImage'
 import { KIND_LABELS, db, isExam, live, matchesKind, updateRecord, type KindFilter, type Question } from '../db'
 import { plural } from '../lib/format'
 import { go } from '../lib/router'
-import { QuestionDetail, markLine } from './library/QuestionDetail'
+import { QuestionDetail } from './library/QuestionDetail'
+import { markLine } from '../lib/format'
 
 /** Cards shown at once; more load on request so big banks stay quick on phones. */
 const PAGE = 60

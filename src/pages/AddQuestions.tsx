@@ -10,9 +10,12 @@ import { DetailsPanel } from './add/DetailsPanel'
 
 const coarsePointer = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches
 
+/** The same empty list every render, so memos that depend on it don't recompute while loading. */
+const NO_QUESTIONS: Question[] = []
+
 export function AddQuestions() {
   const sources = useLiveQuery(() => db.sources.orderBy('createdAt').reverse().toArray(), []) ?? []
-  const questions = useLiveQuery(async () => live(await db.questions.toArray()), []) ?? []
+  const questions = useLiveQuery(async () => live(await db.questions.toArray()), []) ?? NO_QUESTIONS
 
   const [paperId, setPaperId] = useState('')
   const [schemeId, setSchemeId] = useState('')

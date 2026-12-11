@@ -1,3 +1,5 @@
+import { isExam, type Question } from '../db'
+
 /** Small text and number helpers shared by several pages. */
 
 /** The word in singular or plural form: noun(1, 'mark') = 'mark', noun(3, 'mark') = 'marks'. */
@@ -38,4 +40,14 @@ export function formatDuration(totalSecs: number) {
 export function clock(totalSecs: number) {
   const secs = Math.floor(Math.max(0, totalSecs))
   return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
+}
+
+/** Sort by name, with numbers in natural order (Topic 2 before Topic 10). */
+export const byName = (a: { name: string }, b: { name: string }) =>
+  a.name.localeCompare(b.name, undefined, { numeric: true })
+
+/** "6 marks · 4:30" for Exam questions; non official ones are only marked correct or incorrect. */
+export function markLine(q: Question) {
+  if (!isExam(q)) return 'Correct / incorrect · no timer'
+  return `${plural(q.marks, 'mark')} · ${formatSecs(q.marks * 45)}`
 }

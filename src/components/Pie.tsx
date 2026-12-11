@@ -1,30 +1,5 @@
 import { useState } from 'react'
-
-export interface Slice {
-  key: string
-  label: string
-  value: number
-  color: string
-  /** Extra text for the tooltip / legend, e.g. "12 marks". */
-  detail?: string
-}
-
-/** Categorical palette, assigned in this fixed order (never cycled). */
-export const SERIES = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647']
-const OTHER = '#9ca3af'
-export const TRACK = '#e5e7eb'
-
-/** Keep at most 8 slices: the 7 largest plus "Other". Colours stay with their entity. */
-export function foldSlices(slices: Slice[]): Slice[] {
-  const live = slices.filter((s) => s.value > 0)
-  if (live.length <= 8) return live
-  const sorted = [...live].sort((a, b) => b.value - a.value)
-  const rest = sorted.slice(7)
-  return [
-    ...sorted.slice(0, 7),
-    { key: 'other', label: `Other (${rest.length})`, value: rest.reduce((n, s) => n + s.value, 0), color: OTHER },
-  ]
-}
+import { TRACK, type Slice } from '../lib/pie'
 
 /** A donut chart with a 2px surface gap between slices, hover highlight and optional centre text. */
 export function Pie({ slices, size = 160, center, sub, label }: {
@@ -39,15 +14,15 @@ export function Pie({ slices, size = 160, center, sub, label }: {
   const total = slices.reduce((n, s) => n + s.value, 0)
   const r = size / 2
   const inner = r * 0.58
-  let angle = -Math.PI / 2
-
-  const paths = total > 0 ? slices.filter((s) => s.value > 0).map((s) => {
+  const live = total > 0 ? slices.filter((s) => s.value > 0) : []
+  // Each slice starts where the ones before it end (from 12 o'clock).
+  const starts = live.map((_, i) => live.slice(0, i).reduce((n, p) => n + p.value, 0) / total)
+  const paths = live.map((s, i) => {
     const frac = s.value / total
-    const a0 = angle
-    const a1 = angle + frac * Math.PI * 2
-    angle = a1
+    const a0 = -Math.PI / 2 + starts[i] * Math.PI * 2
+    const a1 = a0 + frac * Math.PI * 2
     return { s, d: frac >= 0.9999 ? ring(r, r, r - 1, inner) : arc(r, r, r - 1, inner, a0, a1), frac }
-  }) : []
+  })
   const h = paths.find((p) => p.s.key === hover)
 
   return (

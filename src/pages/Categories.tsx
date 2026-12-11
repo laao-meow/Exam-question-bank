@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { BulkAddSubcats } from '../components/BulkAddSubcats'
 import { ImportPack } from '../components/ImportPack'
-import { byName } from '../components/CategoryPicker'
+import { byName } from '../lib/format'
 import { SUBJECT_COLORS, addSubcategory, addSubject, countQuestions, db, live, updateRecord, type Subject } from '../db'
 
 export function Categories() {
