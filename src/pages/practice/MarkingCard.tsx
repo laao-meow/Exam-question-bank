@@ -3,7 +3,7 @@ import { updateRecord, type Question } from '../../db'
 import { digitsOnly, formatSecs, isValidMarks } from '../../lib/format'
 
 /** The card under the mark scheme where the user scores themselves, then saves. */
-export function MarkingCard({ question, exam, timed, allowed, secondsTaken, score, onScore, busy, onSave }: {
+export function MarkingCard({ question, exam, timed, allowed, secondsTaken, score, onScore, busy, onSave, aiNote }: {
   question: Question
   exam: boolean
   timed: boolean
@@ -13,9 +13,11 @@ export function MarkingCard({ question, exam, timed, allowed, secondsTaken, scor
   onScore: (score: number) => void
   busy: boolean
   onSave: () => void
+  aiNote?: string
 }) {
   return (
     <div className="card stack tight sticky-actions">
+      {aiNote && <p className="small ai-note">{aiNote}</p>}
       {!exam ? (
         <>
           <h2>Did you get it right?</h2>

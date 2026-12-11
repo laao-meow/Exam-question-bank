@@ -2,7 +2,7 @@ import { plural } from '../lib/format'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { db, live, requestPersistentStorage } from '../db'
-import { importPack, importedKeys, openPack, type OpenPack } from '../lib/questionPack'
+import { importPack, openPack, packStatus, type OpenPack } from '../lib/questionPack'
 import { byName } from './CategoryPicker'
 import { Modal } from './Modal'
 
@@ -22,7 +22,7 @@ export function ImportPack({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     if (!pack) return
-    void importedKeys().then((have) => setAlready(pack.index.questions.filter((q) => have.has(q.key)).length))
+    void packStatus(pack).then((s) => setAlready(s.already))
   }, [pack])
 
   const choose = async (file?: File) => {
@@ -49,7 +49,8 @@ export function ImportPack({ onClose }: { onClose: () => void }) {
       const name = subjects.find((s) => s.id === r.subjectId)?.name ?? pack.index.subject
       setResult(
         `Added ${plural(r.added, 'question')} to ${name}` +
-          (r.skipped ? ` (${r.skipped} were already there, so they were skipped).` : '.'),
+          (r.skipped ? ` (${r.skipped} were already there, so they were skipped).` : '.') +
+          (r.retagged ? ` Added missing topics to ${plural(r.retagged, 'question')} you already had.` : ''),
       )
     } catch (e) {
       setError(`The import stopped: ${(e as Error).message}. Everything added so far is saved; press Import again to carry on.`)
@@ -79,7 +80,7 @@ export function ImportPack({ onClose }: { onClose: () => void }) {
               <div className="pack-info">
                 <strong>{pack.index.name}</strong>
                 <p className="muted small">
-                  {total} questions · {pack.index.topics.length} topics
+                  {total} {pack.index.official === false ? 'Non official' : 'Exam'} questions · {pack.index.topics.length} topics
                   {already > 0 && ` · ${already} already in your bank`}
                 </p>
               </div>
@@ -90,15 +91,15 @@ export function ImportPack({ onClose }: { onClose: () => void }) {
                   {subjects.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                 </select>
               </label>
-              <p className="muted small">Topics are matched to this subject's subcategories by name or spec number; any that are missing are added.</p>
+              <p className="muted small">Topics are matched to this subject's subcategories by name or spec number; any that are missing are added. Questions you already have get any of the pack's topics they're missing (none are removed).</p>
               {progress && (
                 <div className="stack tight">
                   <div className="progress"><span style={{ width: `${progress.total ? (progress.done / progress.total) * 100 : 0}%` }} /></div>
                   <p className="muted small">Imported {progress.done} of {progress.total}… keep this page open.</p>
                 </div>
               )}
-              <button className="primary" disabled={busy || toAdd === 0} onClick={run}>
-                {busy ? 'Importing…' : toAdd === 0 ? 'Everything is already imported' : `Import ${plural(toAdd, 'question')}`}
+              <button className="primary" disabled={busy || total === 0} onClick={run}>
+                {busy ? 'Importing…' : toAdd === 0 ? 'All imported: update their topics' : `Import ${plural(toAdd, 'question')}`}
               </button>
             </>
           )}

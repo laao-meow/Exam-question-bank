@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { DEFAULT_SETTINGS, getSettings, saveSettings } from '../db'
 import { frequencyFactor } from '../lib/weighting'
+import { AiSettingsCard } from '../components/AiSettingsCard'
 import { SyncCard } from '../components/SyncCard'
 import { Switch } from '../components/Switch'
 
@@ -22,6 +23,7 @@ export function Settings() {
     <div className="stack narrow">
       <h1>Settings</h1>
       <SyncCard />
+      <AiSettingsCard />
       <div className="card stack tight">
         <h2>Google Drive</h2>
         <Switch label="Upload mistakes to Google Drive" checked={settings.driveUpload !== false} onChange={(on) => saveSettings({ driveUpload: on })} />

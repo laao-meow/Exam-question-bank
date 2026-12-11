@@ -5,6 +5,7 @@ import { ImageStack } from '../../components/StoredImage'
 import { db, isExam } from '../../db'
 import { useStoredFlag } from '../../lib/storage'
 import { allowedSeconds } from '../../lib/weighting'
+import { AiMarkPanel } from './AiMarkPanel'
 import { MarkingCard } from './MarkingCard'
 import { SessionBar } from './SessionBar'
 import { TopicEditor } from './TopicEditor'
@@ -21,6 +22,7 @@ export function Session({ active, setActive, onEnd }: {
   const [, rerender] = useState(0)
   const [score, setScore] = useState<number>()
   const [busy, setBusy] = useState(false)
+  const [aiNote, setAiNote] = useState<string>()
   const scratch = useRef<ScratchHandle | null>(null)
   // Pencil writing on/off, remembered between questions and visits.
   const [writing, setWriting] = useStoredFlag('qb.writing', false)
@@ -78,6 +80,7 @@ export function Session({ active, setActive, onEnd }: {
       }
       const nextQuestion = await pickNext(active.subjectId, active.picked, active.recent, active.kind)
       clearScratch()
+      setAiNote(undefined)
       if (!nextQuestion) return onEnd(totals)
       setScore(undefined)
       setActive({
@@ -140,6 +143,7 @@ export function Session({ active, setActive, onEnd }: {
             <ImageStack ids={question.schemeImageIds} label="Mark scheme" />
           </div>
           <TopicEditor question={question} subcats={subcats} />
+          <AiMarkPanel key={active.seq ?? 0} question={question} exam={exam} scratch={scratch} onScore={setScore} onNote={setAiNote} />
           <MarkingCard
             question={question}
             exam={exam}
@@ -150,6 +154,7 @@ export function Session({ active, setActive, onEnd }: {
             onScore={setScore}
             busy={busy}
             onSave={() => next(true)}
+            aiNote={aiNote}
           />
         </>
       )}

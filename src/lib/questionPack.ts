@@ -1,4 +1,4 @@
-import { addSubcategory, addSubject, db, live, stamp, uid, type Question, type StoredBlob } from '../db'
+import { addSubcategory, addSubject, db, live, stamp, uid, updateRecord, type Question, type StoredBlob } from '../db'
 
 /**
  * A question pack is one file holding many ready-cropped questions:
@@ -13,6 +13,8 @@ export interface PackIndex {
   subject: string
   /** Topic (subcategory) names, in spec order. */
   topics: string[]
+  /** Exam questions (the default) or Non official ones (marked correct/incorrect only). */
+  official?: boolean
   /** Byte offset (from the start of the image section), length, size in pixels. */
   images: { o: number; l: number; w: number; h: number }[]
   questions: PackQuestion[]
@@ -49,9 +51,16 @@ export async function openPack(file: Blob): Promise<OpenPack> {
   return { index, file, dataStart: jsonStart + jsonLen }
 }
 
-/** Keys of pack questions already in the bank (not deleted). */
-export async function importedKeys(): Promise<Set<string>> {
-  return new Set(live(await db.questions.toArray()).map((q) => q.sourceKey).filter((k): k is string => !!k))
+/** Questions already in the bank (not deleted) that came from a pack, by their pack key. */
+export async function importedQuestions(): Promise<Map<string, Question>> {
+  return new Map(live(await db.questions.toArray()).filter((q) => q.sourceKey).map((q) => [q.sourceKey!, q]))
+}
+
+/** What importing would do: questions to add, and questions already in the bank. */
+export async function packStatus(pack: OpenPack): Promise<{ toAdd: number; already: number }> {
+  const have = await importedQuestions()
+  const already = pack.index.questions.filter((q) => have.has(q.key)).length
+  return { toAdd: pack.index.questions.length - already, already }
 }
 
 const codeOf = (name: string) => /^\d+(\.\d+)+/.exec(name.trim())?.[0]
@@ -85,11 +94,23 @@ export async function importPack(
   pack: OpenPack,
   target: { subjectId?: string; newSubjectName?: string },
   onProgress: (done: number, total: number) => void,
-): Promise<{ added: number; skipped: number; subjectId: string }> {
+): Promise<{ added: number; skipped: number; retagged: number; subjectId: string }> {
   const subjectId = target.subjectId || (await addSubject(target.newSubjectName || pack.index.subject)).id
   const ids = await topicIds(subjectId, pack.index.topics)
-  const have = await importedKeys()
+  const have = await importedQuestions()
   const todo = pack.index.questions.filter((q) => !have.has(q.key))
+
+  // Questions already in the bank get any of the pack's topics they're missing (none are ever removed).
+  let retagged = 0
+  for (const pq of pack.index.questions) {
+    const existing = have.get(pq.key)
+    if (!existing || existing.subjectId !== subjectId) continue
+    const missing = [...new Set(pq.topics.map((t) => ids[t]))].filter((id) => !existing.subcategoryIds.includes(id))
+    if (!missing.length) continue
+    await updateRecord('questions', existing.id, { subcategoryIds: [...existing.subcategoryIds, ...missing] })
+    retagged++
+  }
+  const official = pack.index.official !== false
   const imageBlob = (i: number) => {
     const entry = pack.index.images[i]
     const start = pack.dataStart + entry.o
@@ -115,13 +136,13 @@ export async function importPack(
       subjectId,
       subcategoryIds: [...new Set(pq.topics.map((t) => ids[t]))],
       label: pq.label,
-      marks: pq.marks,
+      marks: official ? pq.marks : 0,
       questionImageIds,
       schemeImageIds,
       questionRegions: [],
       schemeRegions: [],
       sourceKey: pq.key,
-      official: true,
+      official,
     })
     await db.transaction('rw', db.blobs, db.questions, async () => {
       await db.blobs.bulkAdd(blobs)
@@ -130,5 +151,5 @@ export async function importPack(
     added++
     onProgress(added, todo.length)
   }
-  return { added, skipped: pack.index.questions.length - todo.length, subjectId }
+  return { added, skipped: pack.index.questions.length - todo.length, retagged, subjectId }
 }

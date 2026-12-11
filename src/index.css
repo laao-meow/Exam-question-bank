@@ -383,3 +383,10 @@ textarea { font: inherit; font-size: 0.95rem; border: 1px solid var(--line); bor
 .question-body.blurred .scratch-canvas { filter: blur(14px); }
 .past-mistakes { display: flex; flex-direction: column; gap: 12px; }
 .past-mistakes img { width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+
+/* AI marking */
+.ai-provider { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+.ai-provider > summary { cursor: pointer; font-weight: 600; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ai-provider ol { margin: 6px 0; padding-left: 20px; }
+.ai-mark p { margin: 0; }
+.ai-note { margin: 0; padding: 6px 10px; border-radius: 8px; background: #eef3ff; max-height: 4.5em; overflow-y: auto; }
