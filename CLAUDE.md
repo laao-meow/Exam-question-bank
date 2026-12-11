@@ -1,6 +1,6 @@
-# Question Bank: project notes for Claude
+# 514 (Question Bank): project notes for Claude
 
-Personal revision app for one user (an A-level student, continuing into university). Personal use only, no other users.
+Personal revision app ("514"; was "Question Bank": the Google Cloud project and the Google sync marker keep that name) for one user (an A-level student, continuing into university). Personal use only, no other users.
 Live at **https://laao-meow.github.io/Exam-question-bank/** (GitHub Pages, deployed by `.github/workflows/deploy.yml` on every push to `main`, ~1 min).
 
 ## How to work with this user
