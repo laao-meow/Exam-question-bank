@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { db, live, type Attempt, type Question } from '../db'
 import { formatSecs } from './format'
-import { NeedsLogin, gfetch, googleConnected, hasValidToken } from './google'
+import { NeedsLogin, canUseGoogle, gfetch, googleConnected } from './google'
 
 /*
  * Copies of mistakes in Google Drive. For each attempt with `drive: 'pending'`:
@@ -174,7 +174,7 @@ export function uploadMistakes(): Promise<void> {
     return running
   }
   if (!googleConnected()) return Promise.resolve()
-  if (!hasValidToken()) {
+  if (!canUseGoogle()) {
     setStatus({ state: 'login' })
     return Promise.resolve()
   }

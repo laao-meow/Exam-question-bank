@@ -5,7 +5,7 @@ import { Calendar } from './pages/Calendar'
 import { Categories } from './pages/Categories'
 import { Reviews } from './pages/Reviews'
 import { reconcileReviewNotes } from './lib/reviews'
-import { scheduleGoogleSync } from './lib/google'
+import { checkGoogleHelper, scheduleGoogleSync } from './lib/google'
 import { uploadMistakes } from './lib/drive'
 import { Home } from './pages/Home'
 import { Library } from './pages/Library'
@@ -39,7 +39,8 @@ export default function App() {
       void reconcileReviewNotes().then((n) => n && scheduleGoogleSync())
       void uploadMistakes()
     }
-    run()
+    // Google connected on another device (through the Supabase helper)? Then use it here too.
+    void checkGoogleHelper().then(run)
     const t = setInterval(run, 15 * 60_000)
     return () => clearInterval(t)
   }, [])

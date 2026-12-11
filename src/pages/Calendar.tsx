@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { EventEditor, type NewEvent } from '../components/EventEditor'
 import { db, live, type CalEvent, type Subject } from '../db'
 import { addDays, dayLabel, startOfDay, timeLabel, today, useNow } from '../lib/dates'
-import { EVENT_COLORS, connectGoogle, syncGoogle, useGoogleStatus } from '../lib/google'
+import { EVENT_COLORS, connectGoogle, prepareGoogle, syncGoogle, useGoogleStatus } from '../lib/google'
 import { toggleImportant } from '../lib/events'
 import { go } from '../lib/router'
 
@@ -76,6 +76,8 @@ export function Calendar() {
 function GoogleBar({ range }: { range: { from: number; to: number } }) {
   const g = useGoogleStatus()
   const [error, setError] = useState<string>()
+  // Ready Google's sign-in before the tap, so its pop-up isn't blocked.
+  useEffect(() => { if (g.state === 'login') void prepareGoogle() }, [g.state])
   const signIn = async () => {
     setError(undefined)
     try {

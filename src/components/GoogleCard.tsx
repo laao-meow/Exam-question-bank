@@ -2,7 +2,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { getSettings, saveSettings } from '../db'
 import { uploadMistakes } from '../lib/drive'
-import { connectGoogle, disconnectGoogle, googleConnected, hasValidToken, listCalendars, syncGoogle, useGoogleStatus, type GoogleCalendar } from '../lib/google'
+import { canUseGoogle, connectGoogle, disconnectGoogle, googleConnected, listCalendars, prepareGoogle, stayConnected, syncGoogle, useGoogleStatus, type GoogleCalendar } from '../lib/google'
+import { StayConnectedSteps } from './StayConnectedSteps'
 
 /** Settings: link a Google account (Calendar now, Drive later) and choose which calendars to show. */
 export function GoogleCard() {
@@ -12,9 +13,14 @@ export function GoogleCard() {
   const [calendars, setCalendars] = useState<GoogleCalendar[]>()
   const [error, setError] = useState<string>()
   const connected = g.state !== 'off' && googleConnected()
+  const [helperProblem, setHelperProblem] = useState<string>()
 
+  // Load Google sign-in and check the Supabase helper now, so "Connect Google" opens its pop-up straight away.
   useEffect(() => {
-    if (!connected || !hasValidToken()) return
+    void prepareGoogle().then((r) => setHelperProblem(typeof r === 'string' ? r : undefined))
+  }, [])
+  useEffect(() => {
+    if (!connected || !canUseGoogle()) return
     listCalendars().then(setCalendars, (e) => setError((e as Error).message))
   }, [connected, g.state])
 
@@ -34,6 +40,15 @@ export function GoogleCard() {
       setError((e as Error).message)
     }
   }
+  const disconnect = async () => {
+    setError(undefined)
+    try {
+      await disconnectGoogle()
+      setCalendars(undefined)
+    } catch (e) {
+      setError(`Couldn’t disconnect: ${(e as Error).message}`)
+    }
+  }
   const toggle = async (calId: string, on: boolean) => {
     const next = on ? [...chosen, calId] : chosen.filter((c) => c !== calId)
     await saveSettings({ googleCalendars: next })
@@ -43,7 +58,7 @@ export function GoogleCard() {
   return (
     <div className="card stack tight">
       <h2>Google account</h2>
-      <p className="muted small">Links your Google Calendar to the Calendar tab (both ways) and copies mistakes to your Google Drive. Your Google sign-in stays on this device.</p>
+      <p className="muted small">Links your Google Calendar to the Calendar tab (both ways) and copies mistakes to your Google Drive.</p>
       {!connected && (
         <>
           <details>
@@ -66,7 +81,7 @@ export function GoogleCard() {
       {connected && (
         <>
           <p className="small">
-            ✓ Connected on this device.{' '}
+            {stayConnected() ? '✓ Connected on all your devices, and stays connected.' : '✓ Connected on this device (for an hour at a time).'}{' '}
             {g.state === 'login' && <button className="small" onClick={connect}>Sign in again</button>}
             {g.state === 'syncing' && 'Syncing…'}
             {g.state === 'error' && <span className="error">{g.error}</span>}
@@ -82,9 +97,11 @@ export function GoogleCard() {
               </label>
             ))}
           </div>
-          <button className="ghost small" onClick={() => { disconnectGoogle(); setCalendars(undefined) }}>Disconnect Google on this device</button>
+          <button className="ghost small" onClick={disconnect}>{stayConnected() ? 'Disconnect Google (all devices)' : 'Disconnect Google on this device'}</button>
         </>
       )}
+      {helperProblem && <p className="error">Stay connected: {helperProblem}</p>}
+      {!stayConnected() && <StayConnectedSteps connected={connected} />}
       {error && <p className="error">{error}</p>}
     </div>
   )
