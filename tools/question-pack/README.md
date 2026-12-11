@@ -32,5 +32,5 @@ python3 maths_tags.py                     # hand tags in maths-tag-overrides.txt
 python3 build_pack.py                     # -> pack/Edexcel-Maths-past-papers.qbpack
 ```
 
-Tags use short codes (`maths_tags.py`): each code adds its big topic and its small topic, e.g. `P7.impl` ->
+Tags use short codes (`maths_tags.py`): each code adds Pure/Statistics/Mechanics, its big topic and its small topic, e.g. `P7.impl` -> "Pure" +
 "P7 Differentiation" + "P7 Implicit differentiation". The names match the `edexcel-maths-9ma0-detailed` preset.

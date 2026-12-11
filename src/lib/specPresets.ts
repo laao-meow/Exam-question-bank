@@ -127,8 +127,12 @@ export const SPEC_PRESETS: SpecPreset[] = [
     id: 'edexcel-maths-9ma0-detailed',
     name: 'Pearson Edexcel A Level Mathematics (9MA0): detailed topics',
     subject: 'Maths',
-    // Each big topic followed by its smaller topics (past-paper questions are tagged with both).
+    // Pure / Statistics / Mechanics first, then each big topic followed by its smaller topics
+    // (past-paper questions are tagged with all three levels).
     topics: [
+      'Pure',
+      'Statistics',
+      'Mechanics',
       'P1 Proof',
       'P1 Proof by deduction, exhaustion and counter-example',
       'P1 Proof by contradiction',

@@ -11,7 +11,7 @@ CONFIG = {
         overrides='chemistry-tag-overrides.txt', out='OCR-Chemistry-past-papers.qbpack',
         title='OCR A Level Chemistry A (H432/01–03 + AS H032): past papers June 2016 – June 2025'),
     'maths': dict(
-        key_prefix='edx-maths', subject='Maths', alevel='9MA0', as_='8MA0', preset='edexcel-maths-9ma0-detailed', ntopics=106,
+        key_prefix='edx-maths', subject='Maths', alevel='9MA0', as_='8MA0', preset='edexcel-maths-9ma0-detailed', ntopics=109,
         overrides='maths-tag-overrides.txt', out='Edexcel-Maths-past-papers.qbpack',
         title='Pearson Edexcel A Level Mathematics (9MA0 + AS 8MA0): past papers 2018 – 2025, sample and specimen papers'),
 }

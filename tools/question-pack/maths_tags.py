@@ -51,11 +51,13 @@ BIG = {
     'M8': 'M8 Forces and Newton’s laws', 'M9': 'M9 Moments',
 }
 
+AREA = {'P': 'Pure', 'S': 'Statistics', 'M': 'Mechanics'}
+
 
 def names(code):
-    """'P7.chain' -> ['P7 Differentiation', 'P7 Chain rule']; 'M9' -> ['M9 Moments']."""
+    """'P7.chain' -> ['Pure', 'P7 Differentiation', 'P7 Chain rule']; 'M9' -> ['Mechanics', 'M9 Moments']."""
     big = code.split('.')[0]
-    out = [BIG[big]]
+    out = [AREA[big[0]], BIG[big]]
     if '.' in code: out.append(f'{big} {SMALL[code]}')
     return out
 
