@@ -2,7 +2,7 @@ import { useNow } from '../lib/dates'
 import { plural } from '../lib/format'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Attempt } from '../db'
-import { HEAT_STEPS, MISSED_COLOR, addDays, dailyAverage, dailyTotals, dayKey, heatColor, startOfDay, streaks } from '../lib/stats'
+import { HEAT_STEPS, MISSED_COLOR, TARGET_MARKS, addDays, dailyAverage, dailyTotals, dayKey, heatColor, startOfDay, streaks } from '../lib/stats'
 
 const DOW = ['Mon', '', 'Wed', '', 'Fri', '', 'Sun']
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -32,8 +32,7 @@ export function StreakCalendar({ attempts, weeks = 53 }: { attempts: Attempt[]; 
     const totals = days.get(key)
     const date = new Date(key + 'T00:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
     if (!totals) return `${date}: nothing done`
-    const pct = avg ? Math.round((totals.marks / avg) * 100) : 100
-    return `${date}: ${totals.marks} marks attempted (${pct}% of your average), ${plural(totals.questions, 'question')}, ${totals.scored}/${totals.marks} scored`
+    return `${date}: ${totals.marks} marks attempted (${Math.round((totals.marks / TARGET_MARKS) * 100)}% of an average ${TARGET_MARKS}-mark day), ${plural(totals.questions, 'question')}, ${totals.scored}/${totals.marks} scored`
   }
 
   return (
@@ -68,7 +67,7 @@ export function StreakCalendar({ attempts, weeks = 53 }: { attempts: Attempt[]; 
                   <div
                     key={key}
                     className={`cal-cell ${key === todayKey ? 'today' : ''}`}
-                    style={{ background: heatColor(totals?.marks ?? 0, avg) }}
+                    style={{ background: heatColor(totals?.marks ?? 0) }}
                     aria-label={key}
                     onMouseEnter={() => setHover(key)}
                     onMouseLeave={() => setHover(undefined)}
@@ -83,12 +82,13 @@ export function StreakCalendar({ attempts, weeks = 53 }: { attempts: Attempt[]; 
       <p className="muted small cal-readout" aria-live="polite">
         {hover ? describe(hover) : 'Tap or hover a day for details.'}
       </p>
-      <div className="cal-legend" aria-label="Colour key: marks attempted compared with your daily average">
+      <div className="cal-legend" aria-label={`Colour key: marks attempted in a day; ${TARGET_MARKS} is average`}>
         <span className="muted small">Missed</span>
         <span className="cal-cell" style={{ background: MISSED_COLOR }} title="Missed day" />
-        {HEAT_STEPS.map((s) => <span key={s.label} className="cal-cell" style={{ background: s.color }} title={`${s.label} of your daily average`} />)}
+        {HEAT_STEPS.map((s) => <span key={s.label} className="cal-cell" style={{ background: s.color }} title={s.label} />)}
         <span className="muted small">Exceptional</span>
       </div>
+      <p className="muted small">Colours show marks attempted each day; {TARGET_MARKS} marks is an average day (light green).</p>
     </div>
   )
 }

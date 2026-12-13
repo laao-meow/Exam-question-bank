@@ -102,27 +102,36 @@ export function streaks(days: Map<string, DayTotal>, now = Date.now()) {
   return { current, longest, doneToday: didSomething(today) }
 }
 
-/** The calendar colour scale: white (missed) → black → reds → oranges → yellow → greens → blues. */
-export const HEAT_STEPS: { upTo: number; color: string; label: string }[] = [
-  { upTo: 0.15, color: '#111111', label: 'under 15%' },
-  { upTo: 0.3, color: '#7f1d1d', label: '15–30%' },
-  { upTo: 0.45, color: '#dc2626', label: '30–45%' },
-  { upTo: 0.6, color: '#c2410c', label: '45–60%' },
-  { upTo: 0.75, color: '#fb923c', label: '60–75%' },
-  { upTo: 0.9, color: '#facc15', label: '75–90%' },
-  { upTo: 1.15, color: '#86efac', label: '90–115%' },
-  { upTo: 1.5, color: '#22c55e', label: '115–150%' },
-  { upTo: 2, color: '#15803d', label: '150–200%' },
-  { upTo: 2.75, color: '#60a5fa', label: '200–275%' },
-  { upTo: Infinity, color: '#1d4ed8', label: '275%+' },
+/** Marks attempted in a day that count as an average day (the middle of the green band). */
+export const TARGET_MARKS = 60
+
+/** The calendar colour scale, as a share of TARGET_MARKS: white (missed) → black → reds → oranges → yellow → greens → blues. */
+const HEAT_SCALE: { upTo: number; color: string }[] = [
+  { upTo: 0.15, color: '#111111' },
+  { upTo: 0.3, color: '#7f1d1d' },
+  { upTo: 0.45, color: '#dc2626' },
+  { upTo: 0.6, color: '#c2410c' },
+  { upTo: 0.75, color: '#fb923c' },
+  { upTo: 0.9, color: '#facc15' },
+  { upTo: 1.15, color: '#86efac' },
+  { upTo: 1.5, color: '#22c55e' },
+  { upTo: 2, color: '#15803d' },
+  { upTo: 2.75, color: '#60a5fa' },
+  { upTo: Infinity, color: '#1d4ed8' },
 ]
+/** Each colour with the marks it covers, e.g. "54–68 marks". */
+export const HEAT_STEPS = HEAT_SCALE.map((step, i) => {
+  const from = i ? Math.ceil(HEAT_SCALE[i - 1].upTo * TARGET_MARKS) : 1
+  const to = Math.ceil(step.upTo * TARGET_MARKS) - 1
+  return { color: step.color, label: step.upTo === Infinity ? `${from}+ marks` : from >= to ? `${from} marks` : `${from}–${to} marks` }
+})
 export const MISSED_COLOR = '#ffffff'
 
-export function heatColor(marks: number, average: number) {
+/** A day's colour from the marks attempted that day (60 = average). */
+export function heatColor(marks: number) {
   if (marks <= 0) return MISSED_COLOR
-  if (average <= 0) return HEAT_STEPS[6].color
-  const ratio = marks / average
-  return HEAT_STEPS.find((step) => ratio < step.upTo)!.color
+  const ratio = marks / TARGET_MARKS
+  return HEAT_SCALE.find((step) => ratio < step.upTo)!.color
 }
 
 /* ---------------- Stats page aggregation ---------------- */
