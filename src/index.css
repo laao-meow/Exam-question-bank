@@ -451,3 +451,11 @@ details.card[open] > summary { margin-bottom: 8px; }
 
 .topic-search { display: flex; align-items: center; gap: 4px; }
 .topic-search input { flex: 1; }
+
+/* AI marking: the mark scheme's points, ticked or crossed. */
+.ai-points { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; }
+.ai-points li { display: flex; gap: 8px; align-items: baseline; }
+.ai-points li > span:first-child { font-weight: 700; flex: none; width: 1em; }
+.ai-points .got > span:first-child { color: #15803d; }
+.ai-points .missed > span:first-child { color: var(--danger); }
+:root[data-theme='dark'] .ai-points .got > span:first-child { color: #4ade80; }

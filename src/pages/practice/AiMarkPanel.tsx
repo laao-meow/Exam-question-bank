@@ -75,10 +75,25 @@ export function AiMarkPanel({ question, exam, scratch, onScore, onNote }: {
             {settings.autoFill ? ' (selected below; change it if you disagree)' : ''}
           </p>
           {result.reason && <p className="small">{result.reason}</p>}
+          {result.points.length > 0 && (
+            <ul className="ai-points">
+              {result.points.map((p, i) => (
+                <li key={i} className={p.awarded ? 'got' : 'missed'}>
+                  <span aria-label={p.awarded ? 'Earned' : 'Missed'}>{p.awarded ? '✓' : '✗'}</span>
+                  <span>{withBold(p.point)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
           <p className="muted small">{providerName} · {result.model}. AI can make mistakes: check it against the mark scheme.</p>
         </div>
       )}
       {error && <p className="error small" style={{ whiteSpace: 'pre-line' }}>{error}</p>}
     </div>
   )
+}
+
+/** Show **key words** (as the AI may write them) in bold. */
+function withBold(text: string) {
+  return text.split('**').map((part, i) => (i % 2 ? <strong key={i}>{part}</strong> : part))
 }
