@@ -7,13 +7,15 @@ import { PROVIDERS, loadAiSettings, markWithAi, readyProviders, type MarkResult 
  * Optional AI marking after "Show answer": sends the user's writing (on the question) and the mark scheme
  * to their chosen AI. Never required; hidden when AI marking is Off in Settings.
  */
-export function AiMarkPanel({ question, exam, scratch, onScore, onNote }: {
+export function AiMarkPanel({ question, exam, scratch, onScore, onNote, onMissed }: {
   question: Question
   exam: boolean
   scratch: { current: ScratchHandle | null }
   onScore: (score: number) => void
   /** A one-line summary for the marking card (which stays on screen on phones). */
   onNote: (note: string | undefined) => void
+  /** The marking points the AI crossed, for the Missed marking points box. */
+  onMissed: (points: string[]) => void
 }) {
   const [settings] = useState(loadAiSettings)
   const [state, setState] = useState<{ busy?: boolean; result?: MarkResult; error?: string }>({})
@@ -32,6 +34,7 @@ export function AiMarkPanel({ question, exam, scratch, onScore, onNote }: {
       const result = await markWithAi(settings, { work, scheme, exam, marks: question.marks })
       setState({ result })
       if (settings.autoFill) onScore(result.score)
+      onMissed(result.points.filter((p) => !p.awarded).map((p) => p.point.replace(/\*\*/g, '')))
       const mark = exam ? `${result.score}/${question.marks}` : result.score ? 'Correct' : 'Incorrect'
       onNote(`✨ AI: ${mark}. ${result.reason}`)
     } catch (e) {

@@ -459,3 +459,4 @@ details.card[open] > summary { margin-bottom: 8px; }
 .ai-points .got > span:first-child { color: #15803d; }
 .ai-points .missed > span:first-child { color: var(--danger); }
 :root[data-theme='dark'] .ai-points .got > span:first-child { color: #4ade80; }
+.missed-list { margin: 4px 0 0; padding-left: 1.2em; }

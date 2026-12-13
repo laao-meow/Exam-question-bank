@@ -24,6 +24,7 @@ export function Session({ active, setActive, onEnd }: {
   const [score, setScore] = useState<number>()
   const [busy, setBusy] = useState(false)
   const [aiNote, setAiNote] = useState<string>()
+  const [missed, setMissed] = useState('')
   const scratch = useRef<ScratchHandle | null>(null)
   // Pencil writing on/off, remembered between questions and visits.
   const [writing, setWriting] = useStoredFlag('qb.writing', false)
@@ -81,11 +82,13 @@ export function Session({ active, setActive, onEnd }: {
           secondsTaken: Math.round(active.elapsedMs / 1000),
           secondsAllowed: allowed,
           scratch: scratch.current,
+          missed,
         })
       }
       const nextQuestion = await pickNext(active.subjectId, active.picked, active.recent, active.kind)
       clearScratch()
       setAiNote(undefined)
+      setMissed('')
       if (!nextQuestion) return onEnd(totals)
       setScore(undefined)
       setActive({
@@ -148,7 +151,8 @@ export function Session({ active, setActive, onEnd }: {
             <ImageStack ids={question.schemeImageIds} label="Mark scheme" />
           </div>
           <TopicEditor question={question} subcats={subcats} />
-          <AiMarkPanel key={active.seq ?? 0} question={question} exam={exam} scratch={scratch} onScore={setScore} onNote={setAiNote} />
+          <AiMarkPanel key={active.seq ?? 0} question={question} exam={exam} scratch={scratch} onScore={setScore} onNote={setAiNote} onMissed={(points) => setMissed(points.join('\n'))} />
+          {score !== undefined && score < (exam ? question.marks : 1) && <MissedPoints value={missed} onChange={setMissed} />}
           <MarkingCard
             question={question}
             exam={exam}
@@ -167,6 +171,19 @@ export function Session({ active, setActive, onEnd }: {
         This session: {active.totals.count} done · {active.totals.scored}/{active.totals.available} marks
         {!!active.totals.nonCount && ` · ${active.totals.correct ?? 0}/${active.totals.nonCount} non official correct`}
       </p>
+    </div>
+  )
+}
+
+/** After losing marks: the mark scheme points that were missed (filled in by AI marking, or typed), saved with the mistake. */
+function MissedPoints({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  return (
+    <div className="card stack tight">
+      <label>
+        <span>Missed marking points</span>
+        <textarea rows={Math.min(8, Math.max(3, value.split('\n').length + 1))} value={value} onChange={(e) => onChange(e.target.value)} placeholder="One per line, e.g. B1 friction is negligible" />
+      </label>
+      <p className="muted small">Optional. Saved with this mistake and added to the subject’s Mistakes Google Doc, ready to copy into another AI.</p>
     </div>
   )
 }

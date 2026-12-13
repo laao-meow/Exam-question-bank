@@ -72,6 +72,8 @@ export interface Attempt extends Base {
   official?: boolean
   /** Mistakes only: picture of the question with the user's Pencil writing (id in `blobs`). */
   workImageId?: string
+  /** Mistakes only: the mark scheme points missed (from AI marking and/or typed), one per item. */
+  missedPoints?: string[]
   /** Mistakes only: 'pending' = still to copy to Google Drive, 'done' = copied, 'off' = Drive upload was turned off. */
   drive?: 'pending' | 'done' | 'off'
 }

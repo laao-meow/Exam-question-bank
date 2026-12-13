@@ -6,8 +6,9 @@ import { NeedsLogin, canUseGoogle, gfetch, googleConnected } from './google'
 /*
  * Copies of mistakes in Google Drive. For each attempt with `drive: 'pending'`:
  *  - Mistakes/<Subject>/<date> <question>.jpg: the question (with any Pencil writing) and its mark scheme in one picture
- *  - the same name .txt: date, score, time taken, topics
- *  - a new entry at the end of the Google Doc "Mistakes/<Subject>/<Subject> – Mistakes", linking to the picture
+ *  - the same name .txt: date, score, time taken, topics, missed marking points
+ *  - a new entry at the end of the Google Doc "Mistakes/<Subject>/<Subject> – Mistakes": the details, the missed marking
+ *    points as text and the picture itself (so the entry can be copied straight into another AI)
  * Then the attempt is marked 'done' (synced, so other devices don't copy it again). Waits while offline or signed out.
  * Each file carries the attempt id (appProperties), so a retry never makes a second copy.
  */
@@ -68,7 +69,7 @@ async function upload(meta: Record<string, unknown>, blob: Blob) {
 }
 
 /** One picture: a heading, the question (or the saved picture with writing), then the mark scheme. */
-async function composeImage(title: string, question: Question, attempt: Attempt): Promise<Blob | undefined> {
+async function composeImage(title: string, question: Question, attempt: Attempt): Promise<{ blob: Blob; width: number; height: number } | undefined> {
   const qIds = attempt.workImageId ? [attempt.workImageId] : question.questionImageIds
   const blobs = await db.blobs.bulkGet([...qIds, ...question.schemeImageIds])
   if (blobs.some((b) => !b)) return undefined // pictures not downloaded to this device yet
@@ -103,7 +104,7 @@ async function composeImage(title: string, question: Question, attempt: Attempt)
     y += label
     sImgs.forEach(draw)
   }
-  return new Promise((resolve) => canvas.toBlob((b) => resolve(b ?? undefined), 'image/jpeg', 0.85))
+  return new Promise((resolve) => canvas.toBlob((b) => resolve(b ? { blob: b, width: canvas.width, height: canvas.height } : undefined), 'image/jpeg', 0.85))
 }
 
 function noteFor(a: Attempt, question: Question, subject: string, topics: string[]) {
@@ -118,26 +119,62 @@ function noteFor(a: Attempt, question: Question, subject: string, topics: string
   ]
 }
 
-/** Add an entry to the end of the subject's Mistakes doc, with a link to the picture. */
-async function appendToDoc(subjectFolder: string, subject: string, heading: string, lines: string[], link: string) {
+const MISSED_TITLE = 'Missed marking points:'
+const missedLines = (a: Attempt) => (a.missedPoints?.length ? [MISSED_TITLE, ...a.missedPoints.map((p) => `• ${p}`)] : [])
+
+/**
+ * Add an entry to the end of the subject's Mistakes doc: heading, details, missed marking points, then the picture.
+ * Google Docs can only add a picture from a web address it can open itself, so the picture is shared with
+ * "anyone with the link" just while the doc copies it in, then made private again (the doc keeps its own copy).
+ * If that fails, the entry gets a link to the picture instead.
+ */
+async function appendToDoc(subjectFolder: string, subject: string, entry: { heading: string; lines: string[]; missed: string[]; image: { id: string; link: string; width: number; height: number } }) {
   const name = `${subject} – Mistakes`
   let doc = await findFile(`name='${q(name)}' and mimeType='${DOC}' and '${subjectFolder}' in parents`)
   doc ??= await gfetch<{ id: string }>(`${DRIVE}/files?fields=id`, { method: 'POST', body: JSON.stringify({ name, mimeType: DOC, parents: [subjectFolder] }) })
-  const cur = await gfetch<{ body: { content: { endIndex: number }[] } }>(`${DOCS}/${doc!.id}?fields=body.content(endIndex)`)
+  const docId = doc!.id
+  const cur = await gfetch<{ body: { content: { endIndex: number }[] } }>(`${DOCS}/${docId}?fields=body.content(endIndex)`)
   const at = Math.max(1, (cur?.body.content.at(-1)?.endIndex ?? 2) - 1)
-  const linkText = 'Open the picture'
-  const text = `${heading}\n${lines.join('\n')}\n${linkText}\n\n`
+  const { heading, lines, missed, image } = entry
+  // Heading, details, missed points, then an empty paragraph where the picture goes, then a blank line.
+  const body = [...lines, ...missed].join('\n')
+  const text = `${heading}\n${body}\n\n\n`
   const headEnd = at + heading.length
-  const linkStart = at + heading.length + 1 + lines.join('\n').length + 1
-  await gfetch(`${DOCS}/${doc!.id}:batchUpdate`, {
+  const missedStart = at + heading.length + 1 + (lines.length ? lines.join('\n').length + 1 : 0)
+  const picAt = at + heading.length + 1 + body.length + 1
+  await gfetch(`${DOCS}/${docId}:batchUpdate`, {
     method: 'POST',
     body: JSON.stringify({ requests: [
       { insertText: { location: { index: at }, text } },
       { updateParagraphStyle: { range: { startIndex: at, endIndex: headEnd + 1 }, paragraphStyle: { namedStyleType: 'HEADING_2' }, fields: 'namedStyleType' } },
       { updateParagraphStyle: { range: { startIndex: headEnd + 1, endIndex: at + text.length }, paragraphStyle: { namedStyleType: 'NORMAL_TEXT' }, fields: 'namedStyleType' } },
-      { updateTextStyle: { range: { startIndex: linkStart, endIndex: linkStart + linkText.length }, textStyle: { link: { url: link } }, fields: 'link' } },
+      ...(missed.length ? [{ updateTextStyle: { range: { startIndex: missedStart, endIndex: missedStart + MISSED_TITLE.length }, textStyle: { bold: true }, fields: 'bold' } }] : []),
     ] }),
   })
+  // The picture, about the width of the page.
+  const width = Math.min(450, image.width)
+  const size = { width: { magnitude: width, unit: 'PT' }, height: { magnitude: Math.round(image.height * (width / image.width)), unit: 'PT' } }
+  let shared: { id: string } | undefined
+  try {
+    shared = await gfetch<{ id: string }>(`${DRIVE}/files/${image.id}/permissions?fields=id`, { method: 'POST', body: JSON.stringify({ role: 'reader', type: 'anyone' }) })
+    await gfetch(`${DOCS}/${docId}:batchUpdate`, {
+      method: 'POST',
+      body: JSON.stringify({ requests: [{ insertInlineImage: { location: { index: picAt }, uri: `https://drive.google.com/uc?export=download&id=${image.id}`, objectSize: size } }] }),
+    })
+  } catch (e) {
+    if (e instanceof NeedsLogin) throw e
+    // Couldn't put the picture in: link to it instead.
+    const linkText = 'Open the picture'
+    await gfetch(`${DOCS}/${docId}:batchUpdate`, {
+      method: 'POST',
+      body: JSON.stringify({ requests: [
+        { insertText: { location: { index: picAt }, text: linkText } },
+        { updateTextStyle: { range: { startIndex: picAt, endIndex: picAt + linkText.length }, textStyle: { link: { url: image.link } }, fields: 'link' } },
+      ] }),
+    })
+  } finally {
+    if (shared) await gfetch(`${DRIVE}/files/${image.id}/permissions/${shared.id}`, { method: 'DELETE' }, [404]).catch(() => undefined)
+  }
 }
 
 async function copyOne(a: Attempt) {
@@ -156,9 +193,16 @@ async function copyOne(a: Attempt) {
   if (!image) {
     const pic = await composeImage(`${question.label} · ${lines[4].replace(/^(Score|Result): /, '')}`, question, a)
     if (!pic) return false
-    image = await upload({ name: `${base}.jpg`, parents: [subjectFolder], description: lines.join('\n'), appProperties: { qbAttempt: a.id } }, pic)
-    await upload({ name: `${base}.txt`, parents: [subjectFolder], appProperties: { qbAttemptNote: a.id } }, new Blob([lines.join('\n') + '\n'], { type: 'text/plain' }))
-    await appendToDoc(subjectFolder, subject, `${when.toLocaleDateString()} – ${question.label}`, lines.slice(1), image.webViewLink ?? `https://drive.google.com/file/d/${image.id}/view`)
+    const note = [...lines, ...missedLines(a)].join('\n')
+    const uploaded = await upload({ name: `${base}.jpg`, parents: [subjectFolder], description: note, appProperties: { qbAttempt: a.id } }, pic.blob)
+    image = uploaded
+    await upload({ name: `${base}.txt`, parents: [subjectFolder], appProperties: { qbAttemptNote: a.id } }, new Blob([note + '\n'], { type: 'text/plain' }))
+    await appendToDoc(subjectFolder, subject, {
+      heading: `${when.toLocaleDateString()} – ${question.label}`,
+      lines: lines.slice(1),
+      missed: missedLines(a),
+      image: { id: uploaded.id, link: uploaded.webViewLink ?? `https://drive.google.com/file/d/${uploaded.id}/view`, width: pic.width, height: pic.height },
+    })
   }
   await db.attempts.update(a.id, { drive: 'done', updatedAt: Date.now() })
   return true

@@ -75,6 +75,8 @@ export async function recordAttempt(opts: {
   secondsAllowed: number
   scratch: ScratchHandle | null
   totals: SessionTotals
+  /** Missed marking points, one per line (kept only for mistakes). */
+  missed?: string
 }): Promise<SessionTotals> {
   const { question, exam, score, secondsTaken, secondsAllowed, scratch, totals } = opts
   const marksAvailable = exam ? question.marks : 1
@@ -88,6 +90,7 @@ export async function recordAttempt(opts: {
     }
   }
   const driveOn = (await getSettings()).driveUpload !== false
+  const missedPoints = mistake ? (opts.missed ?? '').split('\n').map((l) => l.trim()).filter(Boolean) : []
   const attempt: Attempt = stamp({
     questionId: question.id,
     subjectId: question.subjectId,
@@ -98,7 +101,7 @@ export async function recordAttempt(opts: {
     secondsAllowed,
     at: Date.now(),
     official: exam,
-    ...(mistake ? { drive: driveOn ? 'pending' as const : 'off' as const, ...(workImageId ? { workImageId } : {}) } : {}),
+    ...(mistake ? { drive: driveOn ? 'pending' as const : 'off' as const, ...(workImageId ? { workImageId } : {}), ...(missedPoints.length ? { missedPoints } : {}) } : {}),
   })
   await db.attempts.add(attempt)
   if (attempt.drive === 'pending') scheduleDriveUpload()

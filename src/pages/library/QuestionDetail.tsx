@@ -73,10 +73,10 @@ export function QuestionDetail({ question, onClose }: { question: Question; onCl
   )
 }
 
-/** Mistakes on this question where Pencil writing was saved, newest first. */
+/** Mistakes on this question with Pencil writing or missed marking points saved, newest first. */
 function PastMistakes({ question }: { question: Question }) {
   const rows = useLiveQuery(
-    async () => live(await db.attempts.where('questionId').equals(question.id).toArray()).filter((a) => a.workImageId).sort((a, b) => b.at - a.at),
+    async () => live(await db.attempts.where('questionId').equals(question.id).toArray()).filter((a) => a.workImageId || a.missedPoints?.length).sort((a, b) => b.at - a.at),
     [question.id],
   )
   const [open, setOpen] = useState(false)
@@ -94,7 +94,13 @@ function PastMistakes({ question }: { question: Question }) {
                 {new Date(a.at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })} ·{' '}
                 {a.official === false ? 'Incorrect' : `${a.marksScored}/${a.marksAvailable} marks`}
               </span>
-              <StoredImage id={a.workImageId!} alt="Your writing on this question" />
+              {!!a.missedPoints?.length && (
+                <div className="small">
+                  <strong>Missed marking points</strong>
+                  <ul className="missed-list">{a.missedPoints.map((p, i) => <li key={i}>{p}</li>)}</ul>
+                </div>
+              )}
+              {a.workImageId && <StoredImage id={a.workImageId} alt="Your writing on this question" />}
             </div>
           ))}
         </div>
