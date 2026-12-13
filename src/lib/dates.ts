@@ -1,4 +1,4 @@
-/** Local-time date helpers for the Calendar and Spaced repetition tabs. */
+/** Local-time date helpers (Home, Spaced repetition). */
 import { useEffect, useState } from 'react'
 
 export const DAY_MS = 86_400_000
@@ -31,24 +31,8 @@ export function parseDate(s: string) {
   return new Date(y, m - 1, d).getTime()
 }
 
-/** 'HH:MM' in local time (for <input type="time">). */
-export function hhmm(ms: number) {
-  const d = new Date(ms)
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
-}
-
-/** A day (local midnight) plus an 'HH:MM' time. */
-export function atTime(day: number, time: string) {
-  const [h, m] = time.split(':').map(Number)
-  const d = new Date(day)
-  d.setHours(h || 0, m || 0, 0, 0)
-  return d.getTime()
-}
-
 export const dayLabel = (ms: number, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }) =>
   new Date(ms).toLocaleDateString(undefined, opts)
-
-export const timeLabel = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
 
 /** "today", "tomorrow", "in 5 days", "3 days ago". */
 export function relativeDay(day: number, from = today()) {

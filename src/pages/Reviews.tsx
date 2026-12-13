@@ -3,8 +3,7 @@ import { useState } from 'react'
 import { byName } from '../lib/format'
 import { db, getSettings, live, saveSettings, type Review } from '../db'
 import { DAY_MS, dayLabel, isoDate, parseDate, relativeDay, today } from '../lib/dates'
-import { scheduleGoogleSync } from '../lib/google'
-import { DEFAULT_PASS_PCT, REVIEW_GAPS, addReview, completeReview, isDue, reconcileReviewNotes } from '../lib/reviews'
+import { DEFAULT_PASS_PCT, REVIEW_GAPS, addReview, completeReview, isDue } from '../lib/reviews'
 import { go } from '../lib/router'
 import { bySpecOrder } from '../lib/specPresets'
 import { loadActive, pickNext, saveActive } from './practice/session'
@@ -29,13 +28,8 @@ export function Reviews() {
   const upcoming = reviews.filter((r) => !r.finished && !isDue(r))
   const finished = reviews.filter((r) => r.finished)
 
-  const after = async () => {
-    await reconcileReviewNotes()
-    scheduleGoogleSync()
-  }
   const markDone = async (r: Review) => {
     const { due: next, finished } = await completeReview(r)
-    await after()
     setMessage(finished ? `${topicName(r)}: done, and that was its last review before the stop date.` : `${topicName(r)}: done. Next review ${dayLabel(next)} (${relativeDay(next)}).`)
   }
   const practise = async (r: Review) => {
@@ -52,20 +46,17 @@ export function Reviews() {
   const remove = async (r: Review) => {
     if (!confirm(`Take “${topicName(r)}” off spaced repetition?`)) return
     await db.reviews.update(r.id, { deleted: 1, updatedAt: Date.now() })
-    await after()
   }
   const setStop = async (r: Review, v: string) => {
     const stopOn = v ? parseDate(v) : undefined
     await db.reviews.update(r.id, { stopOn, finished: stopOn !== undefined && r.due > stopOn ? 1 : 0, updatedAt: Date.now() })
-    await after()
   }
 
   return (
     <div className="stack narrow">
       <h1>Spaced repetition</h1>
-      <AddTopic subjects={subjects} subcats={subcats} taken={new Set(reviews.filter((r) => !r.finished).map((r) => r.subcategoryId))} onAdded={async (name, due) => {
-        await after()
-        setMessage(`${name} added. First review ${dayLabel(due)} (in 3 days).`)
+      <AddTopic subjects={subjects} subcats={subcats} taken={new Set(reviews.filter((r) => !r.finished).map((r) => r.subcategoryId))} onAdded={(name, due) => {
+            setMessage(`${name} added. First review ${dayLabel(due)} (in 3 days).`)
       }} />
       {message && <p className="notice">{message}</p>}
 
@@ -100,7 +91,7 @@ export function Reviews() {
 
       <div className="card stack tight">
         <h2>How it works</h2>
-        <p className="muted small">Reviews come round 3 days after adding a topic, then 1 week later, then 2 weeks later, then every month until you remove it or its stop date passes. Each gap counts from the day you actually did the review. Due topics are also noted under that subject’s next event on the Calendar.</p>
+        <p className="muted small">Reviews come round 3 days after adding a topic, then 1 week later, then 2 weeks later, then every month until you remove it or its stop date passes. Each gap counts from the day you actually did the review.</p>
         <label className="inline-field">
           <span>Step back if a review scores under</span>
           <input type="number" min={0} max={100} step={5} value={data.passPct} onChange={(e) => saveSettings({ reviewPassPct: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })} />

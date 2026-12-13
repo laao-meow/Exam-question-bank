@@ -2,15 +2,11 @@ import { SyncBadge } from './components/SyncBadge'
 import { TEST_SITE } from './lib/testSite'
 import { AddQuestions } from './pages/AddQuestions'
 import { useEffect, useState } from 'react'
-import { Calendar } from './pages/Calendar'
 import { Categories } from './pages/Categories'
 import { Reviews } from './pages/Reviews'
-import { Flashcards } from './pages/Flashcards'
-import { reconcileReviewNotes } from './lib/reviews'
-import { checkGoogleHelper, scheduleGoogleSync } from './lib/google'
+import { checkGoogleHelper } from './lib/google'
 import { uploadMistakes } from './lib/drive'
 import { Home } from './pages/Home'
-import { BrainPage } from './pages/BrainPage'
 import { Library } from './pages/Library'
 import { Practice } from './pages/Practice'
 import { Settings } from './pages/Settings'
@@ -22,8 +18,7 @@ type Tab = { route: Route; label: string; icon: string; children?: { route: Rout
 /** The tabs in the ☰ menu. A tab with children shows them as a row of smaller tabs at the top of its pages. */
 const TABS: Tab[] = [
   { route: 'home', label: 'Home', icon: '⌂' },
-  { route: 'brain', label: 'Brain', icon: '✺' },
-  { route: 'calendar', label: 'Calendar', icon: '▦', children: [{ route: 'calendar', label: 'Calendar' }, { route: 'review', label: 'Spaced repetition' }] },
+  { route: 'review', label: 'Spaced repetition', icon: '↻' },
   {
     route: 'practice', label: 'Exam questions', icon: '▶',
     children: [
@@ -33,8 +28,6 @@ const TABS: Tab[] = [
       { route: 'categories', label: 'Subjects' },
     ],
   },
-  { route: 'flashcards', label: 'Flashcards', icon: '❏' },
-  { route: 'other', label: 'Other', icon: '✦' },
   { route: 'stats', label: 'Stats', icon: '%' },
   { route: 'settings', label: 'Settings', icon: '⚙' },
 ]
@@ -52,12 +45,9 @@ export default function App() {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [open])
-  // Move spaced repetition notes onto the right calendar events (e.g. when a new day starts), then tell Google.
+  // Copy waiting mistakes to Google Drive now and then.
   useEffect(() => {
-    const run = () => {
-      void reconcileReviewNotes().then((n) => n && scheduleGoogleSync())
-      void uploadMistakes()
-    }
+    const run = () => void uploadMistakes()
     // Google connected on another device (through the Supabase helper)? Then use it here too.
     void checkGoogleHelper().then(run)
     const t = setInterval(run, 15 * 60_000)
@@ -89,17 +79,13 @@ export default function App() {
           </div>
         )}
         {route === 'home' && <Home />}
-        {route === 'brain' && <BrainPage />}
         {route === 'practice' && <Practice />}
         {route === 'library' && <Library />}
         {route === 'settings' && <Settings />}
         {route === 'stats' && <Stats />}
         {route === 'add' && <AddQuestions />}
         {route === 'categories' && <Categories />}
-        {route === 'calendar' && <Calendar />}
         {route === 'review' && <Reviews />}
-        {route === 'flashcards' && <Flashcards />}
-        {route === 'other' && <div className="stack"><h1>Other</h1><div className="card empty"><p className="muted">Nothing here yet.</p></div></div>}
       </main>
     </div>
   )

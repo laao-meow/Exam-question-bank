@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { byName } from '../lib/format'
 import { Modal } from '../components/Modal'
 import { Segmented } from '../components/Segmented'
@@ -14,8 +14,6 @@ import { PIE_MODES, TARGET_PER_MARK, pct, perMark, type PieMode } from './stats/
 import { StatsTable } from './stats/StatsTable'
 import { StreakCalendar } from '../components/StreakCalendar'
 import { useCountedAttempts, useMedia } from '../lib/attempts'
-import { useFlashAttempts } from '../lib/flashcards'
-import { FlashStats } from './stats/FlashStats'
 
 type View = 'table' | 'pie'
 
@@ -98,7 +96,6 @@ export function Stats() {
         </>
       )}
 
-      <FlashStats period={period} />
 
       {openSubject && (() => {
         const s = subjects.find((x) => x.id === openSubject)
@@ -127,10 +124,8 @@ function Tile({ value, label }: { value: string; label: string }) {
 /** The streak heat map (all time, whatever period is chosen above). */
 function StreakSection() {
   const attempts = useCountedAttempts()
-  const flash = useFlashAttempts()
-  const all = useMemo(() => attempts && flash ? [...attempts, ...flash] : undefined, [attempts, flash])
   const narrow = useMedia('(max-width: 700px)')
-  return all
-    ? <StreakCalendar attempts={all} weeks={narrow ? 26 : 53} />
+  return attempts
+    ? <StreakCalendar attempts={attempts} weeks={narrow ? 26 : 53} />
     : <div className="card streak streak-loading muted small">Loading your streak…</div>
 }

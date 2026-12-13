@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { db } from '../db'
 import { dayLabel, relativeDay } from '../lib/dates'
-import { scheduleGoogleSync } from '../lib/google'
-import { completeReview, reconcileReviewNotes } from '../lib/reviews'
+import { completeReview } from '../lib/reviews'
 import { Session } from './practice/Session'
 import { Setup } from './practice/Setup'
 import { Summary } from './practice/Summary'
@@ -43,8 +42,6 @@ async function finishReview(reviewId: string, t: SessionTotals) {
   if (!t.count || !done) return 'No questions were answered, so the review wasn’t recorded. It’s still due.'
   const score = (t.scored + (t.correct ?? 0)) / done
   const { good, due, finished } = await completeReview(review, score)
-  await reconcileReviewNotes()
-  scheduleGoogleSync()
   const pct = Math.round(score * 100)
   if (finished) return `Review recorded (${pct}%). That was the last one before its stop date.`
   return `Review recorded (${pct}%${good ? '' : ', so the next gap steps back'}). Next review ${dayLabel(due)} (${relativeDay(due)}).`

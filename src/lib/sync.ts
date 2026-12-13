@@ -67,7 +67,7 @@ export interface SyncStatus {
   error?: string
   /** Images still downloading/uploading. */
   pendingImages?: number
-  /** The cloud database is older than the app: Calendar events / reviews can't sync until the SQL update is run. */
+  /** The cloud database is older than the app: reviews / to-dos can't sync until the SQL update is run. */
   needsSqlUpdate?: boolean
 }
 
@@ -156,7 +156,7 @@ async function push(remote: Remote) {
     try {
       await pushTable(remote, kind)
     } catch (e) {
-      // Databases set up before Calendar / Spaced repetition / Flashcards / to-dos existed refuse these kinds until the SQL update is run.
+      // Databases set up before Spaced repetition / to-dos existed refuse these kinds until the SQL update is run.
       // Keep everything else syncing meanwhile.
       if (!NEWER_KINDS.includes(kind)) throw e
       setStatus({ needsSqlUpdate: true })
@@ -164,7 +164,7 @@ async function push(remote: Remote) {
   }
 }
 
-const NEWER_KINDS: SyncedTable[] = ['events', 'reviews', 'cards', 'cardReviews', 'todos']
+const NEWER_KINDS: SyncedTable[] = ['reviews', 'todos']
 
 async function pushTable(remote: Remote, kind: SyncedTable) {
   const dirty = await db.table(kind).where('_dirty').equals(1).toArray()
@@ -186,7 +186,7 @@ async function pushTable(remote: Remote, kind: SyncedTable) {
   }
 }
 
-/** Every image the bank uses: question and mark scheme crops, pictures of Pencil writing saved with mistakes, flashcard pictures. */
+/** Every image the bank uses: question and mark scheme crops, pictures of Pencil writing saved with mistakes. */
 async function referencedImageIds() {
   const ids = new Set<string>()
   for (const q of await db.questions.toArray()) {
@@ -195,11 +195,6 @@ async function referencedImageIds() {
     q.schemeImageIds.forEach((id) => ids.add(id))
   }
   for (const a of await db.attempts.toArray()) if (!a.deleted && a.workImageId) ids.add(a.workImageId)
-  for (const c of await db.cards.toArray()) {
-    if (c.deleted) continue
-    if (c.frontImage) ids.add(c.frontImage)
-    if (c.backImage) ids.add(c.backImage)
-  }
   return ids
 }
 

@@ -1,5 +1,5 @@
 // Supabase Edge Function "google-token": keeps a long-lasting Google pass (refresh token) for each signed-in
-// user and hands the app fresh one-hour passes, so Google Calendar and Drive stay connected without taps.
+// user and hands the app fresh one-hour passes, so Google Drive stays connected without taps.
 // The refresh token and the Google client secret never leave the server.
 //
 // Needs: the table from supabase/update-google.sql, and the secret GOOGLE_CLIENT_SECRET

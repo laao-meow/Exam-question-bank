@@ -1,4 +1,4 @@
-import { db, getSettings, live, stamp, type Base, type CalEvent, type Review } from '../db'
+import { db, getSettings, stamp, type Base, type Review } from '../db'
 import { addDays, today } from './dates'
 
 /** Days between reviews: 3 days, then 1 more week, then 2 more weeks, then every month. */
@@ -33,30 +33,3 @@ export async function completeReview(review: Review, score?: number) {
 }
 
 export const isDue = (r: Review) => !r.deleted && !r.finished && r.due <= today()
-
-export const srLine = (topic: string) => `Spaced repetition due: ${topic}`
-
-/**
- * Put each due topic as a note under the subject's event on its due day, or the next event for that subject
- * (never on past days). Only changes events whose note is different; changed Google events are re-sent.
- */
-export async function reconcileReviewNotes() {
-  const from = today()
-  const events = live(await db.events.where('start').aboveOrEqual(from).toArray()).sort((a, b) => a.start - b.start)
-  const reviews = live(await db.reviews.toArray()).filter((r) => !r.finished)
-  const names = new Map((await db.subcategories.toArray()).map((c) => [c.id, c.name]))
-  const notes = new Map<string, string[]>()
-  for (const r of reviews.sort((a, b) => a.due - b.due)) {
-    const target = Math.max(r.due, from)
-    const ev = events.find((e) => e.subjectId === r.subjectId && e.end > target)
-    if (!ev) continue
-    notes.set(ev.id, [...(notes.get(ev.id) ?? []), srLine(names.get(r.subcategoryId) ?? 'topic')])
-  }
-  const changes: [string, Partial<CalEvent>][] = []
-  for (const e of events) {
-    const want = notes.get(e.id)?.join('\n') || undefined
-    if ((e.srNote || undefined) !== want) changes.push([e.id, { srNote: want, gDirty: 1, updatedAt: Date.now() }])
-  }
-  for (const [id, c] of changes) await db.events.update(id, c)
-  return changes.length
-}

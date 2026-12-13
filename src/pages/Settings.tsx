@@ -11,7 +11,6 @@ import { GoogleCard } from '../components/GoogleCard'
 import { SyncCard } from '../components/SyncCard'
 import { Switch } from '../components/Switch'
 import { TEST_SITE } from '../lib/testSite'
-import { BrainGrowthCard } from '../components/BrainGrowthCard'
 
 export function Settings() {
   const settings = useLiveQuery(getSettings, [])
@@ -32,9 +31,8 @@ export function Settings() {
     <div className="stack narrow">
       <h1>Settings</h1>
       <AppearanceCard />
-      <BrainGrowthCard />
       {TEST_SITE
-        ? <p className="notice small">🧪 This is the test site: syncing, Google Calendar and Google Drive are turned off here. Use your real 514 site for those.</p>
+        ? <p className="notice small">🧪 This is the test site: syncing and Google Drive are turned off here. Use your real 514 site for those.</p>
         : <SyncCard />}
       <AiSettingsCard />
       {!TEST_SITE && <GoogleCard />}

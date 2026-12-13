@@ -101,10 +101,8 @@ export interface SettingsRow {
   driveUpload?: boolean
   /** Spaced repetition: a review scoring under this % steps back to the previous, shorter gap (missing = 50). */
   reviewPassPct?: number
-  /** Google OAuth client ID (from the user's Google Cloud project) for Calendar and Drive. */
+  /** Google OAuth client ID (from the user's Google Cloud project) for Drive. */
   googleClientId?: string
-  /** Google calendars shown on the Calendar tab (ids; missing = just the main one). */
-  googleCalendars?: string[]
   /** Names of the to-do lists on Home, in order (missing = Study, Life). */
   todoLists?: string[]
 }
@@ -113,30 +111,6 @@ export const DEFAULT_SETTINGS: Omit<SettingsRow, 'id' | 'updatedAt'> = {
   marksWeight: 1,
   timeWeight: 1,
   halfLifeDays: 14,
-}
-
-/** An event on the Calendar tab: added in the app or copied from Google Calendar (two-way). */
-export interface CalEvent extends Base {
-  title: string
-  allDay: boolean
-  /** ms since epoch. All-day events: local midnight of the first day; `end` = midnight after the last day. */
-  start: number
-  end: number
-  notes: string
-  /** Google event colour id '1'..'11', or '' for the default (subject colour). */
-  color: string
-  subjectId?: string
-  subcategoryIds?: string[]
-  /** Starred as important: only these show in the month grid (the day view shows everything). */
-  important?: boolean
-  /** An exam: counted down on Home (and shown in the month grid like starred events). */
-  exam?: boolean
-  /** Spaced repetition lines the app adds under the event (not typed by the user). */
-  srNote?: string
-  /** The Google Calendar copy, once there is one. `updated` is Google's last-change time, to spot changes made there. */
-  google?: { calendarId: string; eventId: string; updated: string }
-  /** 1 = changed in the app and not yet sent to Google Calendar. */
-  gDirty?: 0 | 1
 }
 
 /** A topic on spaced repetition. */
@@ -152,38 +126,6 @@ export interface Review extends Base {
   /** 1 = past its stop date, no more reviews. */
   finished?: 0 | 1
   history: { at: number; step: number; /** 0..1, or missing when just ticked off. */ score?: number }[]
-}
-
-/** A flashcard, scheduled with SM-2 (see `lib/flashcards.ts`). Pictures are kept in `blobs`. */
-export interface Card extends Base {
-  subjectId: string
-  subcategoryIds: string[]
-  front: string
-  frontImage?: string
-  back: string
-  backImage?: string
-  /** SM-2 E-Factor: 2.5 for a new card, never below 1.3. */
-  ef: number
-  /** Successful repetitions in a row (n). 0 = new, or restarted after "Again". */
-  reps: number
-  /** Last inter-repetition interval, in days. */
-  interval: number
-  /** Local midnight of the day it's next due (0 = new, due straight away). */
-  due: number
-  /** When it was last reviewed (counted), if ever. */
-  lastReviewed?: number
-}
-
-/** One counted flashcard review (the first answer of the day for a card). */
-export interface CardReview extends Base {
-  cardId: string
-  subjectId: string
-  subcategoryIds: string[]
-  grade: 'easy' | 'ok' | 'hard' | 'again'
-  /** Marks out of 1: Easy 1, OK ½, Hard 0, Again 0. */
-  marks: number
-  seconds: number
-  at: number
 }
 
 /** A task on one of the to-do lists on Home. */
@@ -213,10 +155,7 @@ export const db = new Dexie('question-bank') as Dexie & {
   sources: EntityTable<SourceDoc, 'id'>
   blobs: EntityTable<StoredBlob, 'id'>
   settings: EntityTable<SettingsRow, 'id'>
-  events: EntityTable<CalEvent, 'id'>
   reviews: EntityTable<Review, 'id'>
-  cards: EntityTable<Card, 'id'>
-  cardReviews: EntityTable<CardReview, 'id'>
   todos: EntityTable<Todo, 'id'>
 }
 
@@ -246,7 +185,7 @@ db.version(2)
   })
 
 // v3: track which records still need uploading.
-export const SYNCED_TABLES = ['subjects', 'subcategories', 'questions', 'attempts', 'settings', 'events', 'reviews', 'cards', 'cardReviews', 'todos'] as const
+export const SYNCED_TABLES = ['subjects', 'subcategories', 'questions', 'attempts', 'settings', 'reviews', 'todos'] as const
 export type SyncedTable = (typeof SYNCED_TABLES)[number]
 
 db.version(3)
@@ -261,13 +200,13 @@ db.version(3)
     for (const t of SYNCED_TABLES) await tx.table(t).toCollection().modify({ _dirty: 1 })
   })
 
-// v4: Calendar events and spaced repetition reviews.
+// v4: Calendar events (removed in v7) and spaced repetition reviews.
 db.version(4).stores({
   events: 'id, start, updatedAt, _dirty, gDirty',
   reviews: 'id, subjectId, subcategoryId, due, updatedAt, _dirty',
 })
 
-// v5: Flashcards (SM-2) and their reviews.
+// v5: Flashcards and their reviews (removed in v7).
 db.version(5).stores({
   cards: 'id, subjectId, due, updatedAt, _dirty',
   cardReviews: 'id, cardId, subjectId, at, updatedAt, _dirty',
@@ -276,6 +215,13 @@ db.version(5).stores({
 // v6: to-do lists on Home.
 db.version(6).stores({
   todos: 'id, list, updatedAt, _dirty',
+})
+
+// v7: Calendar and Flashcards removed: drop their tables.
+db.version(7).stores({
+  events: null,
+  cards: null,
+  cardReviews: null,
 })
 
 /** Transactions marked like this are applying data from the cloud, so their writes aren't re-uploaded. */
