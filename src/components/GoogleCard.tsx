@@ -69,7 +69,6 @@ export function GoogleCard() {
           <p className="small">
             {stayConnected() ? '✓ Connected on all your devices, and stays connected.' : '✓ Connected on this device (for an hour at a time).'}{' '}
             {g.state === 'login' && <button className="small" onClick={connect}>Sign in again</button>}
-            {g.state === 'error' && <span className="error">{g.error}</span>}
           </p>
           <button className="ghost small" onClick={disconnect}>{stayConnected() ? 'Disconnect Google (all devices)' : 'Disconnect Google on this device'}</button>
         </>

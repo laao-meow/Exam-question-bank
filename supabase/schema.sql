@@ -16,7 +16,7 @@ create table if not exists public.records (
   seq        bigint  not null default nextval('public.records_seq'),
   primary key (user_id, kind, id)
 );
--- Databases made before Calendar / Spaced repetition: allow the newer kinds too.
+-- Allowed kinds. events, reviews, cards, cardReviews and todos are retired features, kept so their old records stay valid.
 alter table public.records drop constraint if exists records_kind_check;
 alter table public.records add constraint records_kind_check check (kind in ('subjects', 'subcategories', 'questions', 'attempts', 'settings', 'events', 'reviews', 'cards', 'cardReviews', 'todos'));
 create index if not exists records_user_seq on public.records (user_id, seq);

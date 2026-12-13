@@ -22,8 +22,7 @@ const HELPER_KEY = 'qb.googleHelper'
 
 export interface GoogleStatus {
   /** off = not connected on this device; login = needs a tap to sign in again. */
-  state: 'off' | 'login' | 'ok' | 'error'
-  error?: string
+  state: 'off' | 'login' | 'ok'
 }
 let status: GoogleStatus = { state: localStorage.getItem(HELPER_KEY) ? 'ok' : localStorage.getItem(CONNECTED_KEY) ? 'login' : 'off' }
 const listeners = new Set<(s: GoogleStatus) => void>()
@@ -119,7 +118,7 @@ function helperUsable(): Promise<boolean> {
 function adopt() {
   localStorage.setItem(CONNECTED_KEY, '1')
   localStorage.setItem(HELPER_KEY, '1')
-  setStatus({ state: 'ok', error: undefined })
+  setStatus({ state: 'ok' })
 }
 
 /** On load (and now and then): pick up a connection made on another device. */
@@ -152,7 +151,7 @@ async function ensureToken(): Promise<Token | undefined> {
       if (e instanceof HelperError && e.code === 'reconnect') {
         // Disconnected on another device, or access removed in Google.
         forgetConnection()
-        setStatus({ state: 'off', error: undefined })
+        setStatus({ state: 'off' })
         return undefined
       }
       if (e instanceof HelperError && e.code === 'signed_out') return undefined
@@ -231,7 +230,7 @@ export async function connectGoogle(): Promise<void> {
   if (!resp.access_token) throw new Error(resp.error_description || resp.error || 'Google did not allow access.')
   saveToken(resp.access_token, resp.expires_in)
   localStorage.setItem(CONNECTED_KEY, '1')
-  setStatus({ state: 'ok', error: undefined })
+  setStatus({ state: 'ok' })
 }
 
 /** Disconnect Google: on every device when connected through the helper, else on this device. */
@@ -242,7 +241,7 @@ export async function disconnectGoogle() {
     if (t) gis()?.accounts.oauth2.revoke(t.value)
   }
   forgetConnection()
-  setStatus({ state: 'off', error: undefined })
+  setStatus({ state: 'off' })
 }
 
 export class NeedsLogin extends Error {}

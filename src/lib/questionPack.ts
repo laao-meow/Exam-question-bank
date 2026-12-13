@@ -52,7 +52,7 @@ export async function openPack(file: Blob): Promise<OpenPack> {
 }
 
 /** Questions already in the bank (not deleted) that came from a pack, by their pack key. */
-export async function importedQuestions(): Promise<Map<string, Question>> {
+async function importedQuestions(): Promise<Map<string, Question>> {
   return new Map(live(await db.questions.toArray()).filter((q) => q.sourceKey).map((q) => [q.sourceKey!, q]))
 }
 
