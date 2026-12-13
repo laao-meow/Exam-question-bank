@@ -1,15 +1,24 @@
 import { SyncBadge } from './components/SyncBadge'
 import { TEST_SITE } from './lib/testSite'
-import { AddQuestions } from './pages/AddQuestions'
-import { useEffect } from 'react'
-import { Categories } from './pages/Categories'
+import { Suspense, lazy, useEffect } from 'react'
 import { checkGoogleHelper } from './lib/google'
 import { uploadMistakes } from './lib/drive'
-import { Library } from './pages/Library'
-import { Practice } from './pages/Practice'
-import { Settings } from './pages/Settings'
 import { Stats } from './pages/Stats'
 import { useRoute, type Route } from './lib/router'
+
+// Stats (the start page) is built in; the other pages load on first use, so the app opens faster.
+const pages = {
+  practice: () => import('./pages/Practice').then((m) => ({ default: m.Practice })),
+  library: () => import('./pages/Library').then((m) => ({ default: m.Library })),
+  add: () => import('./pages/AddQuestions').then((m) => ({ default: m.AddQuestions })),
+  categories: () => import('./pages/Categories').then((m) => ({ default: m.Categories })),
+  settings: () => import('./pages/Settings').then((m) => ({ default: m.Settings })),
+}
+const Practice = lazy(pages.practice)
+const Library = lazy(pages.library)
+const AddQuestions = lazy(pages.add)
+const Categories = lazy(pages.categories)
+const Settings = lazy(pages.settings)
 
 /** The row of tabs at the top of every page. Settings is opened with the ⚙ in the top bar. */
 const SUBTABS: { route: Route; label: string }[] = [
@@ -28,7 +37,12 @@ export default function App() {
     // Google connected on another device (through the Supabase helper)? Then use it here too.
     void checkGoogleHelper().then(run)
     const t = setInterval(run, 15 * 60_000)
-    return () => clearInterval(t)
+    // Fetch the other pages in the background once the first one is up, so they open instantly and work offline.
+    const warm = setTimeout(() => Object.values(pages).forEach((load) => void load().catch(() => undefined)), 2000)
+    return () => {
+      clearInterval(t)
+      clearTimeout(warm)
+    }
   }, [])
   return (
     <div className={`app route-${route}`}>
@@ -44,12 +58,14 @@ export default function App() {
             <a key={c.route} href={`#/${c.route}`} role="tab" aria-selected={route === c.route} className={route === c.route ? 'active' : ''}>{c.label}</a>
           ))}
         </div>
-        {route === 'practice' && <Practice />}
-        {route === 'library' && <Library />}
-        {route === 'settings' && <Settings />}
-        {route === 'stats' && <Stats />}
-        {route === 'add' && <AddQuestions />}
-        {route === 'categories' && <Categories />}
+        <Suspense fallback={<p className="muted small">Loading…</p>}>
+          {route === 'practice' && <Practice />}
+          {route === 'library' && <Library />}
+          {route === 'settings' && <Settings />}
+          {route === 'stats' && <Stats />}
+          {route === 'add' && <AddQuestions />}
+          {route === 'categories' && <Categories />}
+        </Suspense>
       </main>
     </div>
   )

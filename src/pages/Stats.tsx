@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { byName } from '../lib/format'
 import { Modal } from '../components/Modal'
 import { Segmented } from '../components/Segmented'
@@ -8,7 +8,7 @@ import { db, live, type Subject } from '../db'
 import { formatDuration, noun } from '../lib/format'
 import { bySpecOrder } from '../lib/specPresets'
 import { useStoredFlag } from '../lib/storage'
-import { aggregate, countAttempts, periodStart, type Agg, type Period } from '../lib/stats'
+import { aggregate, periodStart, type Agg, type CountedAttempt, type Period } from '../lib/stats'
 import { Breakdown, PieGrid } from './stats/PieView'
 import { PIE_MODES, TARGET_PER_MARK, pct, perMark, type PieMode } from './stats/shared'
 import { StatsTable } from './stats/StatsTable'
@@ -32,13 +32,19 @@ export function Stats() {
   // Off by default: non official questions only add their time. Remembered between visits.
   const [includeNon, setIncludeNon] = useStoredFlag('qb.statsIncludeNonOfficial', false)
 
-  const data = useLiveQuery(async () => {
+  // All attempts are loaded once (shared with the streak map, only the attempted questions are read);
+  // switching period or the non official switch just re-adds them up.
+  const attempts = useCountedAttempts()
+  const names = useLiveQuery(async () => ({
+    subjects: live(await db.subjects.toArray()).sort(byName),
+    subcats: live(await db.subcategories.toArray()).sort(bySpecOrder),
+  }), [])
+  const totals = useMemo(() => {
+    if (!attempts) return undefined
     const from = periodStart(period)
-    const attempts = countAttempts(live(await db.attempts.where('at').aboveOrEqual(from).toArray()), await db.questions.toArray())
-    const subjects = live(await db.subjects.toArray()).sort(byName)
-    const subcats = live(await db.subcategories.toArray()).sort(bySpecOrder)
-    return { ...aggregate(attempts, includeNon), subjects, subcats }
-  }, [period, includeNon])
+    return aggregate(attempts.filter((a) => a.at >= from), includeNon)
+  }, [attempts, period, includeNon])
+  const data = totals && names ? { ...totals, ...names } : undefined
 
   if (!data) return null
   const { total, bySubject, bySub, subjects, subcats } = data
@@ -61,7 +67,7 @@ export function Stats() {
         <span className="spacer" />
         <Segmented options={PERIODS} value={period} onChange={setPeriod} label="Time period" />
       </div>
-      <StreakSection />
+      <StreakSection attempts={attempts} />
 
       <Switch label="Include non official questions" checked={includeNon} onChange={setIncludeNon} />
       <p className="muted small">
@@ -122,8 +128,7 @@ function Tile({ value, label }: { value: string; label: string }) {
 }
 
 /** The streak heat map (all time, whatever period is chosen above). */
-function StreakSection() {
-  const attempts = useCountedAttempts()
+function StreakSection({ attempts }: { attempts?: CountedAttempt[] }) {
   const narrow = useMedia('(max-width: 700px)')
   return attempts
     ? <StreakCalendar attempts={attempts} weeks={narrow ? 26 : 53} />
