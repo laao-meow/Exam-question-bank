@@ -67,8 +67,6 @@ export interface SyncStatus {
   error?: string
   /** Images still downloading/uploading. */
   pendingImages?: number
-  /** The cloud database is older than the app: reviews / to-dos can't sync until the SQL update is run. */
-  needsSqlUpdate?: boolean
 }
 
 let status: SyncStatus = { state: 'off', lastSynced: Number(localStorage.getItem('qb.lastSynced')) || undefined }
@@ -136,7 +134,7 @@ async function syncOnce() {
     await pull(remote)
     const now = Date.now()
     localStorage.setItem('qb.lastSynced', String(now))
-    setStatus({ state: 'synced', lastSynced: now, needsSqlUpdate: status.needsSqlUpdate && (await anyDirty(NEWER_KINDS)) })
+    setStatus({ state: 'synced', lastSynced: now })
     void fetchMissingImages(remote)
   } catch (e) {
     const msg = (e as Error).message ?? String(e)
@@ -144,27 +142,11 @@ async function syncOnce() {
   }
 }
 
-async function anyDirty(kinds: SyncedTable[]) {
-  for (const k of kinds) if (await db.table(k).where('_dirty').equals(1).count()) return true
-  return false
-}
-
 async function push(remote: Remote) {
   // Images first, so a question never arrives on another device before its pictures.
   await uploadImages(remote)
-  for (const kind of SYNCED_TABLES) {
-    try {
-      await pushTable(remote, kind)
-    } catch (e) {
-      // Databases set up before Spaced repetition / to-dos existed refuse these kinds until the SQL update is run.
-      // Keep everything else syncing meanwhile.
-      if (!NEWER_KINDS.includes(kind)) throw e
-      setStatus({ needsSqlUpdate: true })
-    }
-  }
+  for (const kind of SYNCED_TABLES) await pushTable(remote, kind)
 }
-
-const NEWER_KINDS: SyncedTable[] = ['reviews', 'todos']
 
 async function pushTable(remote: Remote, kind: SyncedTable) {
   const dirty = await db.table(kind).where('_dirty').equals(1).toArray()

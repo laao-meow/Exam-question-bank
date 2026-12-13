@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 
-export type Route = 'home' | 'practice' | 'library' | 'add' | 'categories' | 'stats' | 'settings' | 'review'
+export type Route = 'practice' | 'library' | 'add' | 'categories' | 'stats' | 'settings'
 
-const ROUTES: Route[] = ['home', 'practice', 'library', 'add', 'categories', 'stats', 'settings', 'review']
+const ROUTES: Route[] = ['practice', 'library', 'add', 'categories', 'stats', 'settings']
 
 function parse(): Route {
   const r = location.hash.replace(/^#\/?/, '').split('?')[0] as Route
-  return ROUTES.includes(r) ? r : 'home'
+  return ROUTES.includes(r) ? r : 'practice'
 }
 
 export function useRoute(): Route {

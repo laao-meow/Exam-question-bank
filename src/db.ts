@@ -99,43 +99,14 @@ export interface SettingsRow {
   halfLifeDays: number
   /** Copy mistakes to Google Drive (missing = on). */
   driveUpload?: boolean
-  /** Spaced repetition: a review scoring under this % steps back to the previous, shorter gap (missing = 50). */
-  reviewPassPct?: number
   /** Google OAuth client ID (from the user's Google Cloud project) for Drive. */
   googleClientId?: string
-  /** Names of the to-do lists on Home, in order (missing = Study, Life). */
-  todoLists?: string[]
 }
 
 export const DEFAULT_SETTINGS: Omit<SettingsRow, 'id' | 'updatedAt'> = {
   marksWeight: 1,
   timeWeight: 1,
   halfLifeDays: 14,
-}
-
-/** A topic on spaced repetition. */
-export interface Review extends Base {
-  subjectId: string
-  subcategoryId: string
-  /** Which gap (index into REVIEW_GAPS in lib/reviews.ts) leads up to `due`. */
-  step: number
-  /** Local midnight of the day the next review is due. */
-  due: number
-  /** Optional last day (local midnight); no reviews are scheduled after it. */
-  stopOn?: number
-  /** 1 = past its stop date, no more reviews. */
-  finished?: 0 | 1
-  history: { at: number; step: number; /** 0..1, or missing when just ticked off. */ score?: number }[]
-}
-
-/** A task on one of the to-do lists on Home. */
-export interface Todo extends Base {
-  /** Name of its list (see `SettingsRow.todoLists`). */
-  list: string
-  text: string
-  /** Optional due day: 'YYYY-MM-DD'. */
-  due?: string
-  done: boolean
 }
 
 export interface StoredBlob {
@@ -155,8 +126,6 @@ export const db = new Dexie('question-bank') as Dexie & {
   sources: EntityTable<SourceDoc, 'id'>
   blobs: EntityTable<StoredBlob, 'id'>
   settings: EntityTable<SettingsRow, 'id'>
-  reviews: EntityTable<Review, 'id'>
-  todos: EntityTable<Todo, 'id'>
 }
 
 db.version(1).stores({
@@ -185,7 +154,7 @@ db.version(2)
   })
 
 // v3: track which records still need uploading.
-export const SYNCED_TABLES = ['subjects', 'subcategories', 'questions', 'attempts', 'settings', 'reviews', 'todos'] as const
+export const SYNCED_TABLES = ['subjects', 'subcategories', 'questions', 'attempts', 'settings'] as const
 export type SyncedTable = (typeof SYNCED_TABLES)[number]
 
 db.version(3)
@@ -200,7 +169,7 @@ db.version(3)
     for (const t of SYNCED_TABLES) await tx.table(t).toCollection().modify({ _dirty: 1 })
   })
 
-// v4: Calendar events (removed in v7) and spaced repetition reviews.
+// v4: Calendar events (removed in v7) and spaced repetition reviews (removed in v8).
 db.version(4).stores({
   events: 'id, start, updatedAt, _dirty, gDirty',
   reviews: 'id, subjectId, subcategoryId, due, updatedAt, _dirty',
@@ -212,7 +181,7 @@ db.version(5).stores({
   cardReviews: 'id, cardId, subjectId, at, updatedAt, _dirty',
 })
 
-// v6: to-do lists on Home.
+// v6: to-do lists on Home (removed in v8).
 db.version(6).stores({
   todos: 'id, list, updatedAt, _dirty',
 })
@@ -222,6 +191,12 @@ db.version(7).stores({
   events: null,
   cards: null,
   cardReviews: null,
+})
+
+// v8: Spaced repetition and to-do lists removed: drop their tables.
+db.version(8).stores({
+  reviews: null,
+  todos: null,
 })
 
 /** Transactions marked like this are applying data from the cloud, so their writes aren't re-uploaded. */

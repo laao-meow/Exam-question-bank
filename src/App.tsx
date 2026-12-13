@@ -3,10 +3,8 @@ import { TEST_SITE } from './lib/testSite'
 import { AddQuestions } from './pages/AddQuestions'
 import { useEffect, useState } from 'react'
 import { Categories } from './pages/Categories'
-import { Reviews } from './pages/Reviews'
 import { checkGoogleHelper } from './lib/google'
 import { uploadMistakes } from './lib/drive'
-import { Home } from './pages/Home'
 import { Library } from './pages/Library'
 import { Practice } from './pages/Practice'
 import { Settings } from './pages/Settings'
@@ -17,8 +15,6 @@ type Tab = { route: Route; label: string; icon: string; children?: { route: Rout
 
 /** The tabs in the ☰ menu. A tab with children shows them as a row of smaller tabs at the top of its pages. */
 const TABS: Tab[] = [
-  { route: 'home', label: 'Home', icon: '⌂' },
-  { route: 'review', label: 'Spaced repetition', icon: '↻' },
   {
     route: 'practice', label: 'Exam questions', icon: '▶',
     children: [
@@ -57,7 +53,7 @@ export default function App() {
     <div className={`app route-${route}`}>
       <header className="topbar">
         <button className="menu-btn" aria-label="Menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>☰</button>
-        <a href="#/home" className="brand"><img src="./favicon-48.png" alt="" width="24" height="24" />514{TEST_SITE && <em className="test-badge">test</em>}</a>
+        <a href="#/practice" className="brand"><img src="./favicon-48.png" alt="" width="24" height="24" />514{TEST_SITE && <em className="test-badge">test</em>}</a>
         <a href="#/settings" className="nav-sync"><SyncBadge /></a>
       </header>
       <div className={`drawer-backdrop ${open ? 'open' : ''}`} onClick={() => setOpen(false)} aria-hidden />
@@ -78,14 +74,12 @@ export default function App() {
             ))}
           </div>
         )}
-        {route === 'home' && <Home />}
         {route === 'practice' && <Practice />}
         {route === 'library' && <Library />}
         {route === 'settings' && <Settings />}
         {route === 'stats' && <Stats />}
         {route === 'add' && <AddQuestions />}
         {route === 'categories' && <Categories />}
-        {route === 'review' && <Reviews />}
       </main>
     </div>
   )
