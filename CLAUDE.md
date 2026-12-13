@@ -7,6 +7,7 @@ Live at **https://laao-meow.github.io/Exam-question-bank/** (GitHub Pages, deplo
 ## How to work with this user
 - They are not a developer. Explain steps in plain English, give exact click paths, and don't ask them to run terminal commands.
 - Before building something new: ask clarifying questions **one at a time**, then give a short plain-English plan and **wait for approval**.
+- **Ask, don't guess** (user's words, 13 Dec 2026): whenever a request is ambiguous (which page, which device, how much to remove, what an option should do), ask first instead of picking an interpretation.
 - After each change: build, test in Playwright (desktop + phone viewport), commit, then **ask before pushing to `main`** (= updating the website), and tell them to reload the app.
 - Their data is **not** reachable from a Claude session (it lives in their browsers + their Supabase project). To change data, ship an in-app feature (e.g. the "Add from exam spec" button) rather than editing data directly.
 - In past sessions the network policy blocked `*.supabase.co` and `laao-meow.github.io`; `gh run list -R laao-meow/Exam-question-bank` works to check deploys.
