@@ -16,15 +16,15 @@ type Tab = { route: Route; label: string; icon: string; children?: { route: Rout
 /** The tabs in the ☰ menu. A tab with children shows them as a row of smaller tabs at the top of its pages. */
 const TABS: Tab[] = [
   {
-    route: 'practice', label: 'Exam questions', icon: '▶',
+    route: 'stats', label: 'Exam questions', icon: '▶',
     children: [
+      { route: 'stats', label: 'Stats' },
       { route: 'practice', label: 'Practice' },
       { route: 'library', label: 'Library' },
       { route: 'add', label: 'Add' },
       { route: 'categories', label: 'Subjects' },
     ],
   },
-  { route: 'stats', label: 'Stats', icon: '%' },
   { route: 'settings', label: 'Settings', icon: '⚙' },
 ]
 
@@ -53,7 +53,7 @@ export default function App() {
     <div className={`app route-${route}`}>
       <header className="topbar">
         <button className="menu-btn" aria-label="Menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>☰</button>
-        <a href="#/practice" className="brand"><img src="./favicon-48.png" alt="" width="24" height="24" />514{TEST_SITE && <em className="test-badge">test</em>}</a>
+        <a href="#/stats" className="brand"><img src="./favicon-48.png" alt="" width="24" height="24" />514{TEST_SITE && <em className="test-badge">test</em>}</a>
         <a href="#/settings" className="nav-sync"><SyncBadge /></a>
       </header>
       <div className={`drawer-backdrop ${open ? 'open' : ''}`} onClick={() => setOpen(false)} aria-hidden />

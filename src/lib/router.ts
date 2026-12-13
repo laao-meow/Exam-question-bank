@@ -6,7 +6,7 @@ const ROUTES: Route[] = ['practice', 'library', 'add', 'categories', 'stats', 's
 
 function parse(): Route {
   const r = location.hash.replace(/^#\/?/, '').split('?')[0] as Route
-  return ROUTES.includes(r) ? r : 'practice'
+  return ROUTES.includes(r) ? r : 'stats'
 }
 
 export function useRoute(): Route {
