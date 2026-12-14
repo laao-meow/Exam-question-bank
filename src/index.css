@@ -219,19 +219,8 @@ button.big { padding: 12px 20px; font-size: 1.05rem; }
   position: sticky; top: calc(var(--bar-h) + 4px); z-index: 5;
   display: grid; grid-template-columns: 1fr auto auto; gap: 12px; align-items: center; padding: 10px 14px 14px;
 }
-@media (max-width: 700px) {
-  .session-bar { grid-template-columns: 1fr auto; }
-  .session-actions { grid-column: 1 / -1; justify-content: flex-end; }
-}
 .session-info { display: flex; flex-direction: column; min-width: 0; }
 .session-actions { display: flex; gap: 6px; }
-.timer { font-size: 1.9rem; font-weight: 700; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; }
-.timer-sub { font-size: 0.72rem; font-weight: 500; color: var(--muted); }
-.timer.over { color: var(--danger); }
-.timer.paused { opacity: 0.5; }
-.timer-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: var(--soft); border-radius: 0 0 var(--radius) var(--radius); overflow: hidden; }
-.timer-bar > span { display: block; height: 100%; background: var(--accent); transition: width 0.25s linear; }
-.timer-bar.over > span { background: var(--danger); }
 .question-body { position: relative; }
 .question-body.blurred .image-stack { filter: blur(14px); }
 .paused-cover { position: absolute; inset: 0; display: flex; align-items: flex-start; justify-content: center; padding-top: 60px; }

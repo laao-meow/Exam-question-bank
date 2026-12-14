@@ -12,7 +12,7 @@ import { SessionBar } from './SessionBar'
 import { TopicEditor } from './TopicEditor'
 import { elapsedOf, pickNext, recordAttempt, type Active, type SessionTotals } from './session'
 
-/** One question at a time: answer (timer running), show the mark scheme, score yourself, next. */
+/** One question at a time: answer (timed in the background, not shown), show the mark scheme, score yourself, next. */
 export function Session({ active, setActive, onEnd }: {
   active: Active
   setActive: (active: Active) => void
@@ -20,7 +20,6 @@ export function Session({ active, setActive, onEnd }: {
 }) {
   const question = useLiveQuery(() => db.questions.get(active.questionId), [active.questionId])
   const subcats = useLiveQuery(() => db.subcategories.toArray(), []) ?? []
-  const [, rerender] = useState(0)
   const [score, setScore] = useState<number>()
   const [busy, setBusy] = useState(false)
   const [aiNote, setAiNote] = useState<string>()
@@ -28,13 +27,6 @@ export function Session({ active, setActive, onEnd }: {
   const scratch = useRef<ScratchHandle | null>(null)
   // Pencil writing on/off, remembered between questions and visits.
   const [writing, setWriting] = useStoredFlag('qb.writing', false)
-
-  // Redraw the timer a few times a second while it runs.
-  useEffect(() => {
-    if (!active.runningSince) return
-    const interval = setInterval(() => rerender((n) => n + 1), 250)
-    return () => clearInterval(interval)
-  }, [active.runningSince])
 
   // The question vanished (deleted on another device): move on.
   useEffect(() => {
@@ -117,8 +109,6 @@ export function Session({ active, setActive, onEnd }: {
         marks={question.marks}
         timed={timed}
         exam={exam}
-        allowed={allowed}
-        elapsed={elapsedOf(active) / 1000}
         paused={paused}
         showPause={active.phase === 'question'}
         onPause={pause}

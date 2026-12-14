@@ -1,27 +1,23 @@
 import { useEffect, useRef } from 'react'
-import { clock, plural } from '../../lib/format'
+import { plural } from '../../lib/format'
 
-/** The sticky bar at the top of a question: name, marks or type, timer and Pause / End. */
-export function SessionBar({ label, detail, marks, timed, exam, allowed, elapsed, paused, showPause, onPause, onResume, onEnd }: {
+/**
+ * The sticky bar at the top of a question: name, marks or type, and Pause / End. The timer runs in the
+ * background but is never shown (user's choice); the time taken appears on the marking card after "Show answer".
+ */
+export function SessionBar({ label, detail, marks, timed, exam, paused, showPause, onPause, onResume, onEnd }: {
   label: string
   /** Topics, shown once the answer is revealed ('' before then). */
   detail: string
   marks: number
   timed: boolean
   exam: boolean
-  /** Seconds allowed and seconds used so far. */
-  allowed: number
-  elapsed: number
   paused: boolean
   showPause: boolean
   onPause: () => void
   onResume: () => void
   onEnd: () => void
 }) {
-  const remaining = allowed - elapsed
-  const over = timed && remaining < 0
-  const progress = timed ? Math.min(1, elapsed / allowed) : 0
-
   // Tell the writing toolbar how tall this bar is, so it can stick just below it.
   const bar = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -42,15 +38,10 @@ export function SessionBar({ label, detail, marks, timed, exam, allowed, elapsed
         <span className="muted small">
           {/* Topics stay hidden until the answer is shown, so they don't give away what the question is about. */}
           {detail ? `${detail} · ` : ''}
-          {timed ? plural(marks, 'mark') : exam ? 'Exam' : 'Non official · no timer'}
+          {timed ? plural(marks, 'mark') : exam ? 'Exam' : 'Non official'}
         </span>
       </div>
-      {timed ? (
-        <div className={`timer ${over ? 'over' : ''} ${paused ? 'paused' : ''}`} aria-live="off">
-          {over ? `+${clock(-remaining)}` : clock(Math.ceil(remaining))}
-          <span className="timer-sub">{over ? 'over time' : `of ${clock(allowed)}`}</span>
-        </div>
-      ) : <span className={`untimed ${paused ? 'paused' : ''}`}>{paused ? 'Paused' : ''}</span>}
+      <span className={`untimed ${paused ? 'paused' : ''}`}>{paused ? 'Paused' : ''}</span>
       <div className="session-actions">
         {showPause && (
           paused
@@ -59,7 +50,6 @@ export function SessionBar({ label, detail, marks, timed, exam, allowed, elapsed
         )}
         <button className="ghost" onClick={onEnd}>End</button>
       </div>
-      {timed && <div className={`timer-bar ${over ? 'over' : ''}`}><span style={{ width: `${progress * 100}%` }} /></div>}
     </div>
   )
 }

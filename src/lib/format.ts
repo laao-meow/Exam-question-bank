@@ -36,12 +36,6 @@ export function formatDuration(totalSecs: number) {
   return `${secs}s`
 }
 
-/** Timer display, e.g. "4:05". */
-export function clock(totalSecs: number) {
-  const secs = Math.floor(Math.max(0, totalSecs))
-  return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
-}
-
 /** Sort by name, with numbers in natural order (Topic 2 before Topic 10). */
 export const byName = (a: { name: string }, b: { name: string }) =>
   a.name.localeCompare(b.name, undefined, { numeric: true })
